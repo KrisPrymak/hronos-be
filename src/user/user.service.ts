@@ -1,0 +1,188 @@
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
+
+import { Repository } from 'typeorm';
+import { User } from './user.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DepartmentService } from '../department/department.service';
+import { PositionService } from '../position/position.service';
+
+@Injectable() // Декоратор, который говорит NestJS, что этот класс является сервисом.
+export class UserService {
+  constructor(
+    @InjectRepository(User) // Декоратор, который говорит NestJS, что это поле является репозиторием для работы с сущностью User.
+    private userRepository: Repository<User>,
+    private departmentService: DepartmentService,
+    private positionService: PositionService,
+  ) {}
+
+  async createUser(
+    name: string,
+    email: string,
+    departmentId: number,
+    positionId: number,
+    photo?: string,
+  ): Promise<User> {
+    // Проверяем существование пользователя с таким email
+    const existingUser = await this.userRepository.findOne({
+      where: { email },
+    });
+    if (existingUser) {
+      throw new ConflictException('Пользователь с таким email уже существует');
+    }
+
+    // Проверяем существование департамента и должности
+    await this.departmentService.getDepartmentById(departmentId);
+    await this.positionService.getPositionById(positionId);
+
+    const user = this.userRepository.create({
+      name,
+      email,
+      departmentId,
+      positionId,
+      photo,
+    });
+    return this.userRepository.save(user);
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return this.userRepository.find();
+  }
+
+  async getUsersPaginated(
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<{
+    users: User[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
+    const [users, total] = await this.userRepository.findAndCount({
+      skip: (page - 1) * limit,
+      take: limit,
+    });
+
+    return {
+      users,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async getUserById(id: number): Promise<User> {
+    console.log('Поиск пользователя по ID:', id, typeof id);
+
+    const user = await this.userRepository.findOne({
+      where: { id },
+    });
+    console.log('Найденный пользователь:', user);
+
+    if (!user) {
+      throw new NotFoundException('Пользователь не найден');
+    }
+
+    return user;
+  }
+
+  async updateUser(
+    id: number,
+    updateData: {
+      name?: string;
+      email?: string;
+      departmentId?: number;
+      positionId?: number;
+    },
+  ): Promise<User> {
+    const user = await this.getUserById(id);
+
+    // Проверяем уникальность email если он обновляется
+    if (updateData.email && updateData.email !== user.email) {
+      const existingUser = await this.userRepository.findOne({
+        where: { email: updateData.email },
+      });
+      if (existingUser) {
+        throw new ConflictException(
+          'Пользователь с таким email уже существует',
+        );
+      }
+    }
+
+    // Проверяем существование департамента если он обновляется
+    if (updateData.departmentId) {
+      await this.departmentService.getDepartmentById(updateData.departmentId);
+    }
+
+    // Проверяем существование должности если она обновляется
+    if (updateData.positionId) {
+      await this.positionService.getPositionById(updateData.positionId);
+    }
+
+    // Обновляем поля
+    if (updateData.name) user.name = updateData.name;
+    if (updateData.email) user.email = updateData.email;
+    if (updateData.departmentId) user.departmentId = updateData.departmentId;
+    if (updateData.positionId) user.positionId = updateData.positionId;
+
+    return this.userRepository.save(user);
+  }
+
+  async updateProfile(
+    id: number,
+    updateData: {
+      name?: string;
+      email?: string;
+      departmentId?: number;
+      positionId?: number;
+    },
+  ): Promise<User> {
+    const user = await this.getUserById(id);
+
+    // Проверяем уникальность email если он обновляется
+    if (updateData.email && updateData.email !== user.email) {
+      const existingUser = await this.userRepository.findOne({
+        where: { email: updateData.email },
+      });
+      if (existingUser) {
+        throw new ConflictException(
+          'Пользователь с таким email уже существует',
+        );
+      }
+    }
+
+    // Проверяем существование департамента если он обновляется
+    if (updateData.departmentId) {
+      await this.departmentService.getDepartmentById(updateData.departmentId);
+    }
+
+    // Проверяем существование должности если она обновляется
+    if (updateData.positionId) {
+      await this.positionService.getPositionById(updateData.positionId);
+    }
+
+    // Обновляем поля
+    if (updateData.name) user.name = updateData.name;
+    if (updateData.email) user.email = updateData.email;
+    if (updateData.departmentId) user.departmentId = updateData.departmentId;
+    if (updateData.positionId) user.positionId = updateData.positionId;
+
+    return this.userRepository.save(user);
+  }
+
+  async deleteUser(id: number): Promise<void> {
+    const user = await this.getUserById(id);
+    await this.userRepository.remove(user);
+  }
+
+  async findOneByEmail(email: string): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: { email },
+    });
+  }
+}

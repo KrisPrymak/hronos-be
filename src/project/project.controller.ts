@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -14,9 +15,14 @@ import {
   ApiResponse,
   ApiBody,
   ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { ProjectService } from './project.service';
 import { Project } from './project.entity';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { Role } from '../user/role.enum';
 
 @ApiTags('projects')
 @Controller('projects')
@@ -24,7 +30,10 @@ export class ProjectController {
   constructor(private readonly projectService: ProjectService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Создать новый проект' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Создать новый проект (только для суперадминов)' })
   @ApiBody({
     description: 'Данные для создания проекта',
     schema: {
@@ -47,14 +56,18 @@ export class ProjectController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Получить все проекты' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить все проекты. Доступно всем авторизованным пользователям.' })
   @ApiResponse({ status: 200, description: 'Список всех проектов' })
   async getAllProjects(): Promise<Project[]> {
     return this.projectService.getAllProjects();
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Получить проект по ID' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить проект по ID. Доступно всем авторизованным пользователям.' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID проекта' })
   @ApiResponse({ status: 200, description: 'Проект найден' })
   @ApiResponse({ status: 404, description: 'Проект не найден' })
@@ -67,7 +80,10 @@ export class ProjectController {
   }
 
   @Put(':id')
-  @ApiOperation({ summary: 'Обновить проект' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Обновить проект (только для суперадминов)' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID проекта' })
   @ApiBody({
     description: 'Данные для обновления проекта',
@@ -98,9 +114,14 @@ export class ProjectController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Удалить проект' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Удалить проект (только для суперадминов)' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID проекта' })
   @ApiResponse({ status: 200, description: 'Проект успешно удален' })
+  @ApiResponse({ status: 400, description: 'Невозможно удалить проект из-за связанных записей' })
+  @ApiResponse({ status: 403, description: 'Недостаточно прав' })
   @ApiResponse({ status: 404, description: 'Проект не найден' })
   async deleteProject(@Param('id') id: string): Promise<void> {
     const projectId = parseInt(id, 10);

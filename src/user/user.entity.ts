@@ -7,6 +7,7 @@ import {
 } from 'typeorm';
 import { Department } from '../department/department.entity';
 import { Position } from '../position/position.entity';
+import { Role } from './role.enum';
 
 @Entity()
 export class User {
@@ -39,4 +40,11 @@ export class User {
 
   @Column()
   departmentId: number;
+
+  @Column({
+    type: 'enum',
+    enum: Role,
+    default: Role.USER,
+  })
+  role: Role;
 }

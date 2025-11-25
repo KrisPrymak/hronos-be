@@ -1,9 +1,13 @@
-import { Controller, Get, Res } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Controller, Get, Res, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { UserService } from '../user/user.service';
 import { ProjectService } from '../project/project.service';
 import { FeedbackService } from '../feedback/feedback.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { Role } from '../user/role.enum';
 
 @ApiTags('reports')
 @Controller('reports')
@@ -15,7 +19,10 @@ export class ReportsController {
   ) {}
 
   @Get('users/csv')
-  @ApiOperation({ summary: 'Скачать отчет по всем сотрудникам (CSV)' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Скачать отчет по всем сотрудникам (CSV) (только для админов)' })
   @ApiResponse({ status: 200, description: 'CSV файл с данными сотрудников' })
   async downloadUsersReport(@Res() res: Response) {
     const users = await this.userService.getAllUsers();
@@ -40,7 +47,10 @@ export class ReportsController {
   }
 
   @Get('projects/csv')
-  @ApiOperation({ summary: 'Скачать отчет по всем проектам (CSV)' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Скачать отчет по всем проектам (CSV) (только для админов)' })
   @ApiResponse({ status: 200, description: 'CSV файл с данными проектов' })
   async downloadProjectsReport(@Res() res: Response) {
     const projects = await this.projectService.getAllProjects();
@@ -64,7 +74,10 @@ export class ReportsController {
   }
 
   @Get('feedback/csv')
-  @ApiOperation({ summary: 'Скачать отчет по всем отзывам (CSV)' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Скачать отчет по всем отзывам (CSV) (только для админов)' })
   @ApiResponse({ status: 200, description: 'CSV файл с данными отзывов' })
   async downloadFeedbackReport(@Res() res: Response) {
     const feedbacks = await this.feedbackService.getAllFeedbacks();
@@ -88,21 +101,30 @@ export class ReportsController {
   }
 
   @Get('users/json')
-  @ApiOperation({ summary: 'Получить отчет по всем сотрудникам (JSON)' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить отчет по всем сотрудникам (JSON) (только для админов)' })
   @ApiResponse({ status: 200, description: 'JSON с данными сотрудников' })
   async getUsersReportJson() {
     return this.userService.getAllUsers();
   }
 
   @Get('projects/json')
-  @ApiOperation({ summary: 'Получить отчет по всем проектам (JSON)' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить отчет по всем проектам (JSON) (только для админов)' })
   @ApiResponse({ status: 200, description: 'JSON с данными проектов' })
   async getProjectsReportJson() {
     return this.projectService.getAllProjects();
   }
 
   @Get('feedback/json')
-  @ApiOperation({ summary: 'Получить отчет по всем отзывам (JSON)' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить отчет по всем отзывам (JSON) (только для админов)' })
   @ApiResponse({ status: 200, description: 'JSON с данными отзывов' })
   async getFeedbackReportJson() {
     return this.feedbackService.getAllFeedbacks();

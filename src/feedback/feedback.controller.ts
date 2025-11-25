@@ -7,6 +7,8 @@ import {
   Body,
   Param,
   BadRequestException,
+  Request,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -14,38 +16,86 @@ import {
   ApiResponse,
   ApiBody,
   ApiParam,
+  ApiBearerAuth,
+  ApiExtraModels,
 } from '@nestjs/swagger';
 import { FeedbackService } from './feedback.service';
 import { Feedback } from './feedback.entity';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CreateFeedbackDto } from './create-feedback.dto';
+
+import { Role } from '../user/role.enum';
+
+interface RequestWithUser extends Request {
+  user: {
+    userId: number;
+    email: string;
+    role: Role;
+  };
+  headers: Request['headers'] & {
+    authorization?: string;
+  };
+}
 
 @ApiTags('feedback')
 @Controller('feedback')
+@ApiExtraModels(CreateFeedbackDto)
 export class FeedbackController {
   constructor(private readonly feedbackService: FeedbackService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Создать новый отзыв' })
-  @ApiBody({
-    description: 'Данные для создания отзыва',
-    schema: {
-      type: 'object',
-      required: ['userId', 'rating', 'text'],
-      properties: {
-        userId: { type: 'number', example: 1 },
-        rating: { type: 'number', minimum: 1, maximum: 5, example: 4 },
-        text: { type: 'string', example: 'Отличная работа команды!' },
-      },
-    },
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Создать новый отзыв',
+    description:
+      'Создает новый отзыв. userId автоматически определяется из JWT токена, передавать его не нужно.',
   })
-  @ApiResponse({ status: 201, description: 'Отзыв успешно создан' })
+  @ApiBody({
+    type: CreateFeedbackDto,
+    description:
+      'Данные для создания отзыва. userId не требуется - определяется из токена авторизации.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Отзыв успешно создан',
+    type: Feedback,
+  })
+  @ApiResponse({ status: 401, description: 'Не авторизован' })
+  @ApiResponse({ status: 400, description: 'Неверные данные запроса' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
   async createFeedback(
-    @Body() body: { userId: number; rating: number; text: string },
+    @Request() req: RequestWithUser,
+    @Body() createFeedbackDto: CreateFeedbackDto,
   ): Promise<Feedback> {
+    // Подробное логирование для отладки
+    console.log('=== FEEDBACK REQUEST ===');
+    console.log('Headers:', JSON.stringify(req.headers, null, 2));
+    console.log('Authorization header:', req.headers.authorization);
+    console.log('User from token:', req.user);
+    console.log('User userId:', req.user?.userId);
+    console.log('Body:', createFeedbackDto);
+    console.log('========================');
+
+    // Проверка наличия пользователя
+    if (!req.user) {
+      console.error('ERROR: req.user is undefined!');
+      throw new BadRequestException('Пользователь не найден в токене');
+    }
+
+    if (!req.user.userId) {
+      console.error('ERROR: req.user.userId is undefined!');
+      console.error('req.user:', JSON.stringify(req.user, null, 2));
+      throw new BadRequestException('userId не найден в токене');
+    }
+
+    const userId = req.user.userId;
+    console.log('Using userId:', userId);
+
     return this.feedbackService.createFeedback(
-      body.userId,
-      body.rating,
-      body.text,
+      userId,
+      createFeedbackDto.rating,
+      createFeedbackDto.text,
     );
   }
 

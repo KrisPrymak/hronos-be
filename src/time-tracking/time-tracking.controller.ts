@@ -7,6 +7,8 @@ import {
   Body,
   Param,
   BadRequestException,
+  UseGuards,
+  Request,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -14,9 +16,20 @@ import {
   ApiResponse,
   ApiBody,
   ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { TimeTrackingService } from './time-tracking.service';
 import { TimeTracking } from './time-tracking.entity';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Role } from '../user/role.enum';
+
+interface RequestWithUser extends Request {
+  user: {
+    userId: number;
+    email: string;
+    role: Role;
+  };
+}
 
 @ApiTags('time-tracking')
 @Controller('time-tracking')
@@ -24,14 +37,15 @@ export class TimeTrackingController {
   constructor(private readonly timeTrackingService: TimeTrackingService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Добавить запись времени' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Добавить запись времени. userId автоматически определяется из токена.' })
   @ApiBody({
     description: 'Данные для добавления записи времени',
     schema: {
       type: 'object',
-      required: ['userId', 'projectId', 'date', 'hours'],
+      required: ['projectId', 'date', 'hours'],
       properties: {
-        userId: { type: 'number', example: 1 },
         projectId: { type: 'number', example: 1 },
         date: { type: 'string', format: 'date', example: '2025-01-08' },
         hours: { type: 'number', example: 8.5 },
@@ -44,17 +58,18 @@ export class TimeTrackingController {
     description: 'Пользователь или проект не найден',
   })
   async addTimeEntry(
+    @Request() req: RequestWithUser,
     @Body()
     body: {
-      userId: number;
       projectId: number;
       date: string;
       hours: number;
     },
   ): Promise<TimeTracking> {
+    const userId = req.user.userId;
     const date = new Date(body.date);
     return this.timeTrackingService.addTimeEntry(
-      body.userId,
+      userId,
       body.projectId,
       date,
       body.hours,
@@ -62,14 +77,18 @@ export class TimeTrackingController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Получить все записи времени' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить все записи времени. Доступно всем авторизованным пользователям.' })
   @ApiResponse({ status: 200, description: 'Список всех записей времени' })
   async getAllTimeEntries(): Promise<TimeTracking[]> {
     return this.timeTrackingService.getAllTimeEntries();
   }
 
   @Get('user/:userId')
-  @ApiOperation({ summary: 'Получить записи времени пользователя' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить записи времени пользователя. Доступно всем авторизованным пользователям.' })
   @ApiParam({ name: 'userId', type: 'number', description: 'ID пользователя' })
   @ApiResponse({ status: 200, description: 'Записи времени пользователя' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
@@ -80,7 +99,9 @@ export class TimeTrackingController {
   }
 
   @Get('project/:projectId')
-  @ApiOperation({ summary: 'Получить записи времени по проекту' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить записи времени по проекту. Доступно всем авторизованным пользователям.' })
   @ApiParam({ name: 'projectId', type: 'number', description: 'ID проекта' })
   @ApiResponse({ status: 200, description: 'Записи времени по проекту' })
   @ApiResponse({ status: 404, description: 'Проект не найден' })
@@ -91,7 +112,9 @@ export class TimeTrackingController {
   }
 
   @Put(':id')
-  @ApiOperation({ summary: 'Обновить запись времени' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Обновить запись времени. Доступно всем авторизованным пользователям.' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID записи времени' })
   @ApiBody({
     description: 'Данные для обновления записи времени',
@@ -119,7 +142,9 @@ export class TimeTrackingController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Удалить запись времени' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Удалить запись времени. Доступно всем авторизованным пользователям.' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID записи времени' })
   @ApiResponse({ status: 200, description: 'Запись времени успешно удалена' })
   @ApiResponse({ status: 404, description: 'Запись времени не найдена' })

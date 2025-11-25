@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -14,9 +15,14 @@ import {
   ApiResponse,
   ApiBody,
   ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { NewsService } from './news.service';
 import { News } from './news.entity';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { Role } from '../user/role.enum';
 
 @ApiTags('news')
 @Controller('news')
@@ -24,7 +30,10 @@ export class NewsController {
   constructor(private readonly newsService: NewsService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Создать новую новость' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Создать новую новость (только для админов)' })
   @ApiBody({
     description: 'Данные для создания новости',
     schema: {
@@ -57,14 +66,18 @@ export class NewsController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Получить все новости' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить все новости. Доступно всем авторизованным пользователям.' })
   @ApiResponse({ status: 200, description: 'Список всех новостей' })
   async getAllNews(): Promise<News[]> {
     return this.newsService.getAllNews();
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Получить новость по ID' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить новость по ID. Доступно всем авторизованным пользователям.' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID новости' })
   @ApiResponse({ status: 200, description: 'Новость найдена' })
   @ApiResponse({ status: 404, description: 'Новость не найдена' })
@@ -77,7 +90,10 @@ export class NewsController {
   }
 
   @Put(':id')
-  @ApiOperation({ summary: 'Обновить новость' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Обновить новость (только для админов)' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID новости' })
   @ApiBody({
     description: 'Данные для обновления новости',
@@ -107,7 +123,10 @@ export class NewsController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Удалить новость' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Удалить новость (только для админов)' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID новости' })
   @ApiResponse({ status: 200, description: 'Новость успешно удалена' })
   @ApiResponse({ status: 404, description: 'Новость не найдена' })

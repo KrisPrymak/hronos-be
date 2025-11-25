@@ -11,6 +11,7 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -20,6 +21,7 @@ import {
   ApiQuery,
   ApiParam,
   ApiConsumes,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
@@ -27,6 +29,10 @@ import { extname } from 'path';
 import { UserService } from './user.service';
 import { User } from './user.entity';
 import type { Express } from 'express';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { Role } from './role.enum';
 
 @ApiTags('users')
 @Controller('users')
@@ -34,7 +40,10 @@ export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Создать пользователя' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Создать пользователя (только для суперадминов)' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     description: 'Данные пользователя и файл аватара',
@@ -88,24 +97,31 @@ export class UserController {
       email: string;
       departmentId: string;
       positionId: string;
+      role?: string;
     },
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const photoUrl = file ? `/uploads/avatars/${file.filename}` : undefined;
+    const role = body.role
+      ? (Role[body.role.toUpperCase() as keyof typeof Role] || Role.USER)
+      : undefined;
     return this.userService.createUser(
       body.name,
       body.email,
       parseInt(body.departmentId),
       parseInt(body.positionId),
       photoUrl,
+      role,
     );
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Получить пользователей',
     description:
-      'Если переданы page и limit - возвращает с пагинацией, иначе всех пользователей',
+      'Если переданы page и limit - возвращает с пагинацией, иначе всех пользователей. Доступно всем авторизованным пользователям.',
   })
   @ApiQuery({
     name: 'page',
@@ -143,7 +159,9 @@ export class UserController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Получить пользователя по ID' })
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить пользователя по ID. Доступно всем авторизованным пользователям.' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID пользователя' })
   @ApiResponse({ status: 200, description: 'Пользователь найден' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
@@ -180,19 +198,33 @@ export class UserController {
       email?: string;
       departmentId?: number;
       positionId?: number;
+      role?: string;
     },
   ): Promise<User> {
     const userId = parseInt(id, 10);
     if (isNaN(userId)) {
       throw new BadRequestException('ID пользователя должен быть числом');
     }
-    return this.userService.updateUser(userId, updateData);
+    
+    // Преобразуем role из строки в enum, если он передан
+    const updateDataWithRole = {
+      ...updateData,
+      role: updateData.role
+        ? (Role[updateData.role.toUpperCase() as keyof typeof Role] as Role)
+        : undefined,
+    };
+    
+    return this.userService.updateUser(userId, updateDataWithRole);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Удалить пользователя' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Удалить пользователя (только для админов)' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID пользователя' })
   @ApiResponse({ status: 200, description: 'Пользователь успешно удален' })
+  @ApiResponse({ status: 403, description: 'Недостаточно прав' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
   async deleteUser(@Param('id') id: string): Promise<void> {
     const userId = parseInt(id, 10);

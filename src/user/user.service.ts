@@ -9,6 +9,7 @@ import { User } from './user.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DepartmentService } from '../department/department.service';
 import { PositionService } from '../position/position.service';
+import { Role } from './role.enum';
 
 @Injectable() // Декоратор, который говорит NestJS, что этот класс является сервисом.
 export class UserService {
@@ -25,6 +26,7 @@ export class UserService {
     departmentId: number,
     positionId: number,
     photo?: string,
+    role?: Role,
   ): Promise<User> {
     // Проверяем существование пользователя с таким email
     const existingUser = await this.userRepository.findOne({
@@ -44,6 +46,7 @@ export class UserService {
       departmentId,
       positionId,
       photo,
+      role: role || Role.USER, // По умолчанию роль USER
     });
     return this.userRepository.save(user);
   }
@@ -98,6 +101,7 @@ export class UserService {
       email?: string;
       departmentId?: number;
       positionId?: number;
+      role?: Role;
     },
   ): Promise<User> {
     const user = await this.getUserById(id);

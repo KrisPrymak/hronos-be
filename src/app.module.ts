@@ -34,11 +34,21 @@ import { UploadController } from './upload/upload.controller';
     TypeOrmModule.forRoot({
       type: 'postgres',
       url: process.env.DATABASE_URL || process.env.POSTGRES_URL, // Поддержка URL подключения (Neon/Vercel)
-      host: process.env.DATABASE_URL ? undefined : process.env.DB_HOST || 'localhost',
-      port: process.env.DATABASE_URL ? undefined : parseInt(process.env.DB_PORT || '5432', 10),
-      username: process.env.DATABASE_URL ? undefined : process.env.DB_USERNAME || 'postgres',
-      password: process.env.DATABASE_URL ? undefined : process.env.DB_PASSWORD || 'postgres',
-      database: process.env.DATABASE_URL ? undefined : process.env.DB_DATABASE || 'nestjs_db',
+      host: process.env.DATABASE_URL
+        ? undefined
+        : process.env.DB_HOST || 'localhost',
+      port: process.env.DATABASE_URL
+        ? undefined
+        : parseInt(process.env.DB_PORT || '5432', 10),
+      username: process.env.DATABASE_URL
+        ? undefined
+        : process.env.DB_USERNAME || 'postgres',
+      password: process.env.DATABASE_URL
+        ? undefined
+        : process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DATABASE_URL
+        ? undefined
+        : process.env.DB_DATABASE || 'nestjs_db',
       entities: [
         User,
         Department,

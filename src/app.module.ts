@@ -33,11 +33,12 @@ import { UploadController } from './upload/upload.controller';
   imports: [
     TypeOrmModule.forRoot({
       type: 'postgres',
-      host: process.env.DB_HOST || 'localhost',
-      port: parseInt(process.env.DB_PORT || '5432', 10),
-      username: process.env.DB_USERNAME || 'postgres',
-      password: process.env.DB_PASSWORD || 'postgres',
-      database: process.env.DB_DATABASE || 'nestjs_db',
+      url: process.env.DATABASE_URL || process.env.POSTGRES_URL, // Поддержка URL подключения (Neon/Vercel)
+      host: process.env.DATABASE_URL ? undefined : process.env.DB_HOST || 'localhost',
+      port: process.env.DATABASE_URL ? undefined : parseInt(process.env.DB_PORT || '5432', 10),
+      username: process.env.DATABASE_URL ? undefined : process.env.DB_USERNAME || 'postgres',
+      password: process.env.DATABASE_URL ? undefined : process.env.DB_PASSWORD || 'postgres',
+      database: process.env.DATABASE_URL ? undefined : process.env.DB_DATABASE || 'nestjs_db',
       entities: [
         User,
         Department,
@@ -47,17 +48,14 @@ import { UploadController } from './upload/upload.controller';
         Feedback,
         News,
       ],
-      synchronize: true,
+      synchronize: true, // В продакшене лучше отключать и использовать миграции, но для прототипа оставим true
       logging: true,
-      ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
+      ssl:
+        process.env.NODE_ENV === 'production' || process.env.DB_SSL === 'true'
+          ? { rejectUnauthorized: false }
+          : false,
     }),
-    TypeOrmModule.forFeature([
-      Project,
-      TimeTracking,
-      Feedback,
-      News,
-      User,
-    ]),
+    TypeOrmModule.forFeature([Project, TimeTracking, Feedback, News, User]),
     UserModule,
     DepartmentModule,
     PositionModule,

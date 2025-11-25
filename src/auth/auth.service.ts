@@ -1,9 +1,9 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { UserService } from 'src/user/user.service';
-import { User } from 'src/user/user.entity';
+import { UserService } from '../user/user.service';
+import { User } from '../user/user.entity';
 import { JwtPayload } from './jwt-payload.interface';
-import { CreateUserDto } from 'src/user/create-user.dto';
+import { CreateUserDto } from '../user/create-user.dto';
 import { Role } from '../user/role.enum';
 
 @Injectable()

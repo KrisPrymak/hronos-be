@@ -1,7 +1,7 @@
 import { Controller, Post, Body } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { CreateUserDto } from 'src/user/create-user.dto';
+import { CreateUserDto } from '../user/create-user.dto';
 
 @ApiTags('auth')
 @Controller('auth')

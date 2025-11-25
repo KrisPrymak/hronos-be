@@ -50,4 +50,5 @@ async function bootstrap() {
     `Загруженные файлы доступны по адресу http://localhost:3001/uploads/`,
   );
 }
+
 bootstrap().catch(console.error);

@@ -138,6 +138,7 @@ export class UserService {
     if (updateData.email) user.email = updateData.email;
     if (updateData.departmentId) user.departmentId = updateData.departmentId;
     if (updateData.positionId) user.positionId = updateData.positionId;
+    if (updateData.role) user.role = updateData.role;
 
     return this.userRepository.save(user);
   }

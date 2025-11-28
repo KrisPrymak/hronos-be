@@ -185,6 +185,43 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
+  async initSuperAdmin(): Promise<User> {
+    // 1. Создаем или находим департамент
+    let department = (await this.departmentService.getAllDepartments())[0];
+    if (!department) {
+      department = await this.departmentService.createDepartment(
+        'Administration',
+        'Main department',
+      );
+    }
+
+    // 2. Создаем или находим должность
+    let position = (await this.positionService.getAllPositions())[0];
+    if (!position) {
+      position = await this.positionService.createPosition(
+        'Super Admin',
+        'System Administrator',
+      );
+    }
+
+    // 3. Создаем пользователя
+    const email = 'superadmin@hronos.com';
+    const existingUser = await this.findOneByEmail(email);
+    if (existingUser) {
+      return existingUser; // Уже есть
+    }
+
+    const user = this.userRepository.create({
+      name: 'Super Admin',
+      email,
+      departmentId: department.id,
+      positionId: position.id,
+      role: Role.SUPER_ADMIN,
+    });
+
+    return this.userRepository.save(user);
+  }
+
   async deleteUser(id: number): Promise<void> {
     const user = await this.getUserById(id);
     await this.userRepository.remove(user);

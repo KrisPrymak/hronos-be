@@ -41,6 +41,13 @@ import { UpdateUserRoleDto } from './update-user-role.dto';
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
+  @Post('init-super-admin')
+  @ApiOperation({ summary: 'Инициализировать первого Супер Админа' })
+  @ApiResponse({ status: 201, description: 'Супер админ создан' })
+  async initSuperAdmin() {
+    return this.userService.initSuperAdmin();
+  }
+
   @Put(':id/role')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN, Role.SUPER_ADMIN)

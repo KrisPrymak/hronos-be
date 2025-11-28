@@ -179,6 +179,12 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
+  async updateRole(id: number, role: Role): Promise<User> {
+    const user = await this.getUserById(id);
+    user.role = role;
+    return this.userRepository.save(user);
+  }
+
   async deleteUser(id: number): Promise<void> {
     const user = await this.getUserById(id);
     await this.userRepository.remove(user);

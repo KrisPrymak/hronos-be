@@ -34,10 +34,33 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from './role.enum';
 
+import { UpdateUserRoleDto } from './update-user-role.dto';
+
 @ApiTags('users')
 @Controller('users')
 export class UserController {
   constructor(private readonly userService: UserService) {}
+
+  @Put(':id/role')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Обновить роль пользователя (только для админов)' })
+  @ApiParam({ name: 'id', type: 'number', description: 'ID пользователя' })
+  @ApiBody({ type: UpdateUserRoleDto })
+  @ApiResponse({ status: 200, description: 'Роль пользователя успешно обновлена' })
+  @ApiResponse({ status: 403, description: 'Недостаточно прав' })
+  @ApiResponse({ status: 404, description: 'Пользователь не найден' })
+  async updateUserRole(
+    @Param('id') id: string,
+    @Body() body: UpdateUserRoleDto,
+  ): Promise<User> {
+    const userId = parseInt(id, 10);
+    if (isNaN(userId)) {
+      throw new BadRequestException('ID пользователя должен быть числом');
+    }
+    return this.userService.updateRole(userId, body.role);
+  }
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { TimeTracking } from './time-tracking.entity';
-import { Repository } from 'typeorm';
+import { Repository, Between, MoreThanOrEqual, LessThanOrEqual } from 'typeorm';
 import { UserService } from '../user/user.service';
 import { ProjectService } from '../project/project.service';
 
@@ -40,11 +40,26 @@ export class TimeTrackingService {
     });
   }
 
-  async getTimeEntriesByUser(userId: number): Promise<TimeTracking[]> {
+  async getTimeEntriesByUser(
+    userId: number,
+    from?: string,
+    to?: string,
+  ): Promise<TimeTracking[]> {
     await this.userService.getUserById(userId);
+
+    const where: any = { userId };
+    if (from && to) {
+      where.date = Between(from, to);
+    } else if (from) {
+      where.date = MoreThanOrEqual(from);
+    } else if (to) {
+      where.date = LessThanOrEqual(to);
+    }
+
     return this.timeTrackingRepository.find({
-      where: { userId },
+      where,
       relations: ['project'],
+      order: { date: 'DESC' },
     });
   }
 

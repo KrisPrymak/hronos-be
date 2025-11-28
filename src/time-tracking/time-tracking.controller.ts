@@ -6,6 +6,7 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   BadRequestException,
   UseGuards,
   Request,
@@ -17,6 +18,7 @@ import {
   ApiBody,
   ApiParam,
   ApiBearerAuth,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { TimeTrackingService } from './time-tracking.service';
 import { TimeTracking } from './time-tracking.entity';
@@ -85,17 +87,36 @@ export class TimeTrackingController {
     return this.timeTrackingService.getAllTimeEntries();
   }
 
+  @Get('my')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Получить мои записи времени' })
+  @ApiResponse({ status: 200, description: 'Мои записи времени' })
+  @ApiQuery({ name: 'from', required: false, type: String, description: 'Дата начала (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'to', required: false, type: String, description: 'Дата окончания (YYYY-MM-DD)' })
+  async getMyTimeEntries(
+    @Request() req: RequestWithUser,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ): Promise<TimeTracking[]> {
+    return this.timeTrackingService.getTimeEntriesByUser(req.user.userId, from, to);
+  }
+
   @Get('user/:userId')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Получить записи времени пользователя. Доступно всем авторизованным пользователям.' })
   @ApiParam({ name: 'userId', type: 'number', description: 'ID пользователя' })
+  @ApiQuery({ name: 'from', required: false, type: String, description: 'Дата начала (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'to', required: false, type: String, description: 'Дата окончания (YYYY-MM-DD)' })
   @ApiResponse({ status: 200, description: 'Записи времени пользователя' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
   async getTimeEntriesByUser(
     @Param('userId') userId: number,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
   ): Promise<TimeTracking[]> {
-    return this.timeTrackingService.getTimeEntriesByUser(userId);
+    return this.timeTrackingService.getTimeEntriesByUser(userId, from, to);
   }
 
   @Get('project/:projectId')

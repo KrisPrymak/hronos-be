@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UserService } from '../user/user.service';
 import { User } from '../user/user.entity';
@@ -6,6 +6,7 @@ import { JwtPayload } from './jwt-payload.interface';
 import { CreateUserDto } from '../user/create-user.dto';
 import { Role } from '../user/role.enum';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class AuthService {
@@ -64,5 +65,39 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
     return user;
+  }
+
+  async forgotPassword(email: string): Promise<{ message: string; token: string }> {
+    const user = await this.userService.findOneByEmail(email);
+    if (!user) {
+      throw new NotFoundException('Пользователь с таким email не найден');
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const expires = new Date();
+    expires.setHours(expires.getHours() + 1); // Токен действует 1 час
+
+    await this.userService.setResetToken(user.id, token, expires);
+
+    return {
+      message: 'Токен для сброса пароля создан. В реальном приложении он был бы отправлен на email.',
+      token,
+    };
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<string> {
+    const user = await this.userService.findUserByResetToken(token);
+    if (!user) {
+      throw new BadRequestException('Неверный или устаревший токен');
+    }
+
+    if (user.resetPasswordExpires < new Date()) {
+      throw new BadRequestException('Срок действия токена истек');
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await this.userService.updatePassword(user.id, hashedPassword);
+
+    return 'Пароль успешно изменен';
   }
 }

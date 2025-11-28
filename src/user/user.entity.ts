@@ -23,6 +23,12 @@ export class User {
   @Column({ select: false, nullable: true }) // nullable: true чтобы старые записи не сломались сразу
   password?: string;
 
+  @Column({ nullable: true, select: false })
+  resetPasswordToken: string;
+
+  @Column({ type: 'timestamp', nullable: true, select: false })
+  resetPasswordExpires: Date;
+
   @ManyToOne(() => Position, (position) => position.users, {
     nullable: false,
   })

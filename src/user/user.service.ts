@@ -235,6 +235,28 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
+  async setResetToken(id: number, token: string, expires: Date): Promise<void> {
+    const user = await this.getUserById(id);
+    user.resetPasswordToken = token;
+    user.resetPasswordExpires = expires;
+    await this.userRepository.save(user);
+  }
+
+  async findUserByResetToken(token: string): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: { resetPasswordToken: token },
+      select: ['id', 'password', 'resetPasswordExpires'],
+    });
+  }
+
+  async updatePassword(id: number, newPasswordHash: string): Promise<void> {
+    const user = await this.getUserById(id);
+    user.password = newPasswordHash;
+    user.resetPasswordToken = null;
+    user.resetPasswordExpires = null;
+    await this.userRepository.save(user);
+  }
+
   async deleteUser(id: number): Promise<void> {
     const user = await this.getUserById(id);
     await this.userRepository.remove(user);

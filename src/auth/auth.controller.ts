@@ -50,4 +50,37 @@ export class AuthController {
   async login(@Body() body: { email: string; password: string }): Promise<string> {
     return this.authService.login(body.email, body.password);
   }
+
+  @Post('forgot-password')
+  @ApiOperation({ summary: 'Запрос на сброс пароля' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['email'],
+      properties: {
+        email: { type: 'string', example: 'ivan@example.com' },
+      },
+    },
+  })
+  @ApiResponse({ status: 200, description: 'Токен сброса создан' })
+  async forgotPassword(@Body() body: { email: string }) {
+    return this.authService.forgotPassword(body.email);
+  }
+
+  @Post('reset-password')
+  @ApiOperation({ summary: 'Сброс пароля с использованием токена' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['token', 'newPassword'],
+      properties: {
+        token: { type: 'string', description: 'Токен из forgot-password' },
+        newPassword: { type: 'string', example: 'newSecurePassword123' },
+      },
+    },
+  })
+  @ApiResponse({ status: 200, description: 'Пароль успешно изменен' })
+  async resetPassword(@Body() body: { token: string; newPassword: string }) {
+    return this.authService.resetPassword(body.token, body.newPassword);
+  }
 }

@@ -10,6 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DepartmentService } from '../department/department.service';
 import { PositionService } from '../position/position.service';
 import { Role } from './role.enum';
+import * as bcrypt from 'bcryptjs';
 
 @Injectable() // Декоратор, который говорит NestJS, что этот класс является сервисом.
 export class UserService {
@@ -25,6 +26,7 @@ export class UserService {
     email: string,
     departmentId: number,
     positionId: number,
+    password?: string,
     photo?: string,
     role?: Role,
   ): Promise<User> {
@@ -40,11 +42,14 @@ export class UserService {
     await this.departmentService.getDepartmentById(departmentId);
     await this.positionService.getPositionById(positionId);
 
+    const hashedPassword = password ? await bcrypt.hash(password, 10) : undefined;
+
     const user = this.userRepository.create({
       name,
       email,
       departmentId,
       positionId,
+      password: hashedPassword,
       photo,
       role: role || Role.USER, // По умолчанию роль USER
     });
@@ -208,8 +213,12 @@ export class UserService {
     const email = 'superadmin@hronos.com';
     const existingUser = await this.findOneByEmail(email);
     if (existingUser) {
-      return existingUser; // Уже есть
+      // Если супер-админ уже есть, обновляем ему пароль (для восстановления доступа)
+      existingUser.password = await bcrypt.hash('superadmin123', 10);
+      return this.userRepository.save(existingUser);
     }
+
+    const hashedPassword = await bcrypt.hash('superadmin123', 10);
 
     const user = this.userRepository.create({
       name: 'Super Admin',
@@ -217,6 +226,7 @@ export class UserService {
       departmentId: department.id,
       positionId: position.id,
       role: Role.SUPER_ADMIN,
+      password: hashedPassword,
     });
 
     return this.userRepository.save(user);
@@ -230,6 +240,7 @@ export class UserService {
   async findOneByEmail(email: string): Promise<User | null> {
     return this.userRepository.findOne({
       where: { email },
+      select: ['id', 'email', 'password', 'role', 'name'], // Явно запрашиваем password
     });
   }
 }

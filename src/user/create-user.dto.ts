@@ -8,6 +8,9 @@ export class CreateUserDto {
   @IsEmail({}, { message: 'Invalid email format' })
   email: string;
 
+  @IsString({ message: 'Password must be a string' })
+  password: string;
+
   @IsNumber(
     { allowNaN: false, allowInfinity: false },
     { message: 'ID должен быть числом' },

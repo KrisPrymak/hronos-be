@@ -12,14 +12,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Регистрация нового пользователя' })
   @ApiBody({
     description: 'Данные для регистрации пользователя',
-    schema: {
-      type: 'object',
-      required: ['name', 'email'],
-      properties: {
-        name: { type: 'string', example: 'Иван Иванов' },
-        email: { type: 'string', example: 'ivan@example.com' },
-      },
-    },
+    type: CreateUserDto,
   })
   @ApiResponse({
     status: 201,
@@ -36,12 +29,13 @@ export class AuthController {
   @Post('login')
   @ApiOperation({ summary: 'Вход пользователя в систему' })
   @ApiBody({
-    description: 'Email для входа',
+    description: 'Email и пароль для входа',
     schema: {
       type: 'object',
-      required: ['email'],
+      required: ['email', 'password'],
       properties: {
         email: { type: 'string', example: 'ivan@example.com' },
+        password: { type: 'string', example: 'password123' },
       },
     },
   })
@@ -51,9 +45,9 @@ export class AuthController {
   })
   @ApiResponse({
     status: 401,
-    description: 'Неверный email или пользователь не найден',
+    description: 'Неверный email или пароль',
   })
-  async login(@Body() body: { email: string }): Promise<string> {
-    return this.authService.login(body.email);
+  async login(@Body() body: { email: string; password: string }): Promise<string> {
+    return this.authService.login(body.email, body.password);
   }
 }

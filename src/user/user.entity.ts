@@ -20,6 +20,9 @@ export class User {
   @Column({ unique: true })
   email: string;
 
+  @Column({ select: false, nullable: true }) // nullable: true чтобы старые записи не сломались сразу
+  password?: string;
+
   @ManyToOne(() => Position, (position) => position.users, {
     nullable: false,
   })

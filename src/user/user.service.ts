@@ -240,7 +240,8 @@ export class UserService {
   async findOneByEmail(email: string): Promise<User | null> {
     return this.userRepository.findOne({
       where: { email },
-      select: ['id', 'email', 'password', 'role', 'name'], // Явно запрашиваем password
+      select: ['id', 'name', 'email', 'password', 'role', 'departmentId', 'positionId'],
+      relations: ['department', 'position'],
     });
   }
 }

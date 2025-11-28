@@ -34,7 +34,25 @@ export class AuthService {
     return this.generateJwt(user);
   }
 
-  // ... generateJwt остается без изменений ...
+  private generateJwt(user: User): string {
+    const payload: JwtPayload = {
+      email: user.email,
+      sub: user.id,
+      role: (user.role as Role) || Role.USER, // Если роль не установлена, используем USER по умолчанию
+    };
+    console.log('=== GENERATING JWT TOKEN ===');
+    console.log('User ID:', user.id);
+    console.log('User Email:', user.email);
+    console.log('User Role:', user.role);
+    console.log('JWT Payload:', JSON.stringify(payload, null, 2));
+    const token = this.jwtService.sign(payload);
+    console.log(
+      'Token generated (first 50 chars):',
+      token.substring(0, 50) + '...',
+    );
+    console.log('=============================');
+    return token;
+  }
 
   async validateUser(email: string, pass: string): Promise<User> {
     const user = await this.userService.findOneByEmail(email);

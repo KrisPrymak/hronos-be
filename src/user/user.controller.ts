@@ -82,6 +82,7 @@ export class UserController {
       properties: {
         name: { type: 'string', example: 'Иван Петрович Иванов' },
         email: { type: 'string', example: 'ivan.petrov@example.com' },
+        password: { type: 'string', example: 'securePassword123' },
         departmentId: { type: 'string', example: '1' },
         positionId: { type: 'string', example: '1' },
         file: {
@@ -125,6 +126,7 @@ export class UserController {
     body: {
       name: string;
       email: string;
+      password?: string;
       departmentId: string;
       positionId: string;
       role?: string;
@@ -140,6 +142,7 @@ export class UserController {
       body.email,
       parseInt(body.departmentId),
       parseInt(body.positionId),
+      body.password,
       photoUrl,
       role,
     );

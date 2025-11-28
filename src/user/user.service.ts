@@ -42,7 +42,9 @@ export class UserService {
     await this.departmentService.getDepartmentById(departmentId);
     await this.positionService.getPositionById(positionId);
 
-    const hashedPassword = password ? await bcrypt.hash(password, 10) : undefined;
+    const hashedPassword = password
+      ? await bcrypt.hash(password, 10)
+      : undefined;
 
     const user = this.userRepository.create({
       name,
@@ -241,7 +243,15 @@ export class UserService {
   async findOneByEmail(email: string): Promise<User | null> {
     return this.userRepository.findOne({
       where: { email },
-      select: ['id', 'name', 'email', 'password', 'role', 'departmentId', 'positionId'],
+      select: [
+        'id',
+        'name',
+        'email',
+        'password',
+        'role',
+        'departmentId',
+        'positionId',
+      ],
       relations: ['department', 'position'],
     });
   }

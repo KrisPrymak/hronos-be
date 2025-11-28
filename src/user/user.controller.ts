@@ -55,7 +55,10 @@ export class UserController {
   @ApiOperation({ summary: 'Обновить роль пользователя (только для админов)' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID пользователя' })
   @ApiBody({ type: UpdateUserRoleDto })
-  @ApiResponse({ status: 200, description: 'Роль пользователя успешно обновлена' })
+  @ApiResponse({
+    status: 200,
+    description: 'Роль пользователя успешно обновлена',
+  })
   @ApiResponse({ status: 403, description: 'Недостаточно прав' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
   async updateUserRole(
@@ -135,7 +138,7 @@ export class UserController {
   ) {
     const photoUrl = file ? `/uploads/avatars/${file.filename}` : undefined;
     const role = body.role
-      ? (Role[body.role.toUpperCase() as keyof typeof Role] || Role.USER)
+      ? Role[body.role.toUpperCase() as keyof typeof Role] || Role.USER
       : undefined;
     return this.userService.createUser(
       body.name,
@@ -194,7 +197,10 @@ export class UserController {
   @Get(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Получить пользователя по ID. Доступно всем авторизованным пользователям.' })
+  @ApiOperation({
+    summary:
+      'Получить пользователя по ID. Доступно всем авторизованным пользователям.',
+  })
   @ApiParam({ name: 'id', type: 'number', description: 'ID пользователя' })
   @ApiResponse({ status: 200, description: 'Пользователь найден' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
@@ -218,6 +224,11 @@ export class UserController {
         email: { type: 'string', example: 'ivan.petrov@example.com' },
         departmentId: { type: 'number', example: 2 },
         positionId: { type: 'number', example: 1 },
+        role: {
+          type: 'string',
+          enum: ['user', 'admin', 'super_admin'],
+          example: 'user',
+        },
       },
     },
   })
@@ -238,7 +249,7 @@ export class UserController {
     if (isNaN(userId)) {
       throw new BadRequestException('ID пользователя должен быть числом');
     }
-    
+
     // Преобразуем role из строки в enum, если он передан
     const updateDataWithRole = {
       ...updateData,
@@ -246,7 +257,7 @@ export class UserController {
         ? (Role[updateData.role.toUpperCase() as keyof typeof Role] as Role)
         : undefined,
     };
-    
+
     return this.userService.updateUser(userId, updateDataWithRole);
   }
 

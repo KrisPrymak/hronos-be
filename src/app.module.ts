@@ -28,6 +28,7 @@ import { NewsController } from './news/news.controller';
 import { NewsService } from './news/news.service';
 import { ReportsController } from './reports/reports.controller';
 import { UploadController } from './upload/upload.controller';
+import { ResetController } from './reset/reset.controller';
 
 @Module({
   imports: [
@@ -85,6 +86,7 @@ import { UploadController } from './upload/upload.controller';
     NewsController,
     ReportsController,
     UploadController,
+    ResetController,
   ],
   providers: [
     AppService,

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Department } from './department.entity';
 import { Repository } from 'typeorm';
@@ -47,6 +47,16 @@ export class DepartmentService {
 
   async deleteDepartment(id: number): Promise<void> {
     const department = await this.getDepartmentById(id);
-    await this.departmentRepository.remove(department);
+    try {
+      await this.departmentRepository.remove(department);
+    } catch (error) {
+      // Postgres error code for foreign key violation
+      if (error.code === '23503') {
+        throw new BadRequestException(
+          'Нельзя удалить департамент с привязанными сотрудниками. Сначала переведите коллег в другой департамент.',
+        );
+      }
+      throw error;
+    }
   }
 }

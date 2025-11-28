@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Position } from './position.entity';
 import { Repository } from 'typeorm';
@@ -44,6 +44,15 @@ export class PositionService {
 
   async deletePosition(id: number): Promise<void> {
     const position = await this.getPositionById(id);
-    await this.positionRepository.remove(position);
+    try {
+      await this.positionRepository.remove(position);
+    } catch (error) {
+      if (error.code === '23503') {
+        throw new BadRequestException(
+          'Нельзя удалить должность, которая назначена сотрудникам. Сначала измените должность у сотрудников.',
+        );
+      }
+      throw error;
+    }
   }
 }

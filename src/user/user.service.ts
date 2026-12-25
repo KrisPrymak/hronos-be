@@ -4,7 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 
-import { Repository } from 'typeorm';
+import { IsNull, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { User } from './user.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DepartmentService } from '../department/department.service';
@@ -198,26 +198,38 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
-  async setResetToken(id: number, token: string, expires: Date): Promise<void> {
-    const user = await this.getUserById(id);
-    user.resetPasswordToken = token;
-    user.resetPasswordExpires = expires;
-    await this.userRepository.save(user);
+  async setResetToken(id: number, digest: string, expires: Date): Promise<boolean> {
+    const nextAllowed = new Date(expires.getTime() - 59 * 60 * 1000);
+    const result = await this.userRepository.update(
+      [
+        { id, resetPasswordExpires: IsNull() },
+        { id, resetPasswordExpires: LessThanOrEqual(nextAllowed) },
+      ],
+      { resetPasswordToken: digest, resetPasswordExpires: expires },
+    );
+    return Boolean(result.affected);
   }
 
-  async findUserByResetToken(token: string): Promise<User | null> {
-    return this.userRepository.findOne({
-      where: { resetPasswordToken: token },
-      select: ['id', 'password', 'resetPasswordExpires'],
+  async clearResetToken(id: number, digest: string): Promise<void> {
+    await this.userRepository.update(
+      { id, resetPasswordToken: digest },
+      { resetPasswordToken: null, resetPasswordExpires: null },
+    );
+  }
+
+  hasValidResetToken(digest: string): Promise<boolean> {
+    return this.userRepository.existsBy({
+      resetPasswordToken: digest,
+      resetPasswordExpires: MoreThan(new Date()),
     });
   }
 
-  async updatePassword(id: number, newPasswordHash: string): Promise<void> {
-    const user = await this.getUserById(id);
-    user.password = newPasswordHash;
-    user.resetPasswordToken = null;
-    user.resetPasswordExpires = null;
-    await this.userRepository.save(user);
+  async consumeResetToken(digest: string, password: string): Promise<boolean> {
+    const result = await this.userRepository.update(
+      { resetPasswordToken: digest, resetPasswordExpires: MoreThan(new Date()) },
+      { password, resetPasswordToken: null, resetPasswordExpires: null },
+    );
+    return Boolean(result.affected);
   }
 
   async deleteUser(id: number): Promise<void> {

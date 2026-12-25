@@ -7,7 +7,8 @@ import {
   Body,
   Param,
   Query,
-  BadRequestException,
+  ForbiddenException,
+  ParseIntPipe,
   UseGuards,
   Request,
 } from '@nestjs/common';
@@ -23,6 +24,8 @@ import {
 import { TimeTrackingService } from './time-tracking.service';
 import { TimeTracking } from './time-tracking.entity';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
 import { Role } from '../user/role.enum';
 
 interface RequestWithUser extends Request {
@@ -79,9 +82,10 @@ export class TimeTrackingController {
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Получить все записи времени. Доступно всем авторизованным пользователям.' })
+  @ApiOperation({ summary: 'Получить все записи времени (для администраторов)' })
   @ApiResponse({ status: 200, description: 'Список всех записей времени' })
   async getAllTimeEntries(): Promise<TimeTracking[]> {
     return this.timeTrackingService.getAllTimeEntries();
@@ -105,29 +109,34 @@ export class TimeTrackingController {
   @Get('user/:userId')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Получить записи времени пользователя. Доступно всем авторизованным пользователям.' })
+  @ApiOperation({ summary: 'Получить свои записи или записи сотрудника (для администраторов)' })
   @ApiParam({ name: 'userId', type: 'number', description: 'ID пользователя' })
   @ApiQuery({ name: 'from', required: false, type: String, description: 'Дата начала (YYYY-MM-DD)' })
   @ApiQuery({ name: 'to', required: false, type: String, description: 'Дата окончания (YYYY-MM-DD)' })
   @ApiResponse({ status: 200, description: 'Записи времени пользователя' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
   async getTimeEntriesByUser(
-    @Param('userId') userId: number,
+    @Request() req: RequestWithUser,
+    @Param('userId', ParseIntPipe) userId: number,
     @Query('from') from?: string,
     @Query('to') to?: string,
   ): Promise<TimeTracking[]> {
+    if (req.user.role === Role.USER && req.user.userId !== userId) {
+      throw new ForbiddenException('Недостаточно прав для просмотра записей');
+    }
     return this.timeTrackingService.getTimeEntriesByUser(userId, from, to);
   }
 
   @Get('project/:projectId')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Получить записи времени по проекту. Доступно всем авторизованным пользователям.' })
+  @ApiOperation({ summary: 'Получить записи времени по проекту (для администраторов)' })
   @ApiParam({ name: 'projectId', type: 'number', description: 'ID проекта' })
   @ApiResponse({ status: 200, description: 'Записи времени по проекту' })
   @ApiResponse({ status: 404, description: 'Проект не найден' })
   async getTimeEntriesByProject(
-    @Param('projectId') projectId: number,
+    @Param('projectId', ParseIntPipe) projectId: number,
   ): Promise<TimeTracking[]> {
     return this.timeTrackingService.getTimeEntriesByProject(projectId);
   }
@@ -135,7 +144,7 @@ export class TimeTrackingController {
   @Put(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Обновить запись времени. Доступно всем авторизованным пользователям.' })
+  @ApiOperation({ summary: 'Обновить свою запись времени' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID записи времени' })
   @ApiBody({
     description: 'Данные для обновления записи времени',
@@ -151,29 +160,25 @@ export class TimeTrackingController {
   @ApiResponse({ status: 200, description: 'Запись времени успешно обновлена' })
   @ApiResponse({ status: 404, description: 'Запись времени не найдена' })
   async updateTimeEntry(
-    @Param('id') id: string,
+    @Request() req: RequestWithUser,
+    @Param('id', ParseIntPipe) id: number,
     @Body() body: { hours: number; date?: string },
   ): Promise<TimeTracking> {
-    const timeId = parseInt(id, 10);
-    if (isNaN(timeId)) {
-      throw new BadRequestException('ID записи времени должен быть числом');
-    }
     const date = body.date ? new Date(body.date) : undefined;
-    return this.timeTrackingService.updateTimeEntry(timeId, body.hours, date);
+    return this.timeTrackingService.updateTimeEntry(id, req.user.userId, body.hours, date);
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Удалить запись времени. Доступно всем авторизованным пользователям.' })
+  @ApiOperation({ summary: 'Удалить свою запись времени' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID записи времени' })
   @ApiResponse({ status: 200, description: 'Запись времени успешно удалена' })
   @ApiResponse({ status: 404, description: 'Запись времени не найдена' })
-  async deleteTimeEntry(@Param('id') id: string): Promise<void> {
-    const timeId = parseInt(id, 10);
-    if (isNaN(timeId)) {
-      throw new BadRequestException('ID записи времени должен быть числом');
-    }
-    await this.timeTrackingService.deleteTimeEntry(timeId);
+  async deleteTimeEntry(
+    @Request() req: RequestWithUser,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<void> {
+    await this.timeTrackingService.deleteTimeEntry(id, req.user.userId);
   }
 }

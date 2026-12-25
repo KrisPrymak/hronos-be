@@ -73,34 +73,32 @@ export class TimeTrackingService {
 
   async updateTimeEntry(
     id: number,
+    userId: number,
     hours: number,
     date?: Date,
   ): Promise<TimeTracking> {
-    const timeEntry = await this.timeTrackingRepository.findOne({
-      where: { id },
-    });
-
-    if (!timeEntry) {
-      throw new NotFoundException(`Запись времени с ID ${id} не найдена`);
-    }
-
+    const timeEntry = await this.findOwnedEntry(id, userId);
     timeEntry.hours = hours;
     if (date) {
       timeEntry.date = date;
     }
-
     return this.timeTrackingRepository.save(timeEntry);
   }
 
-  async deleteTimeEntry(id: number): Promise<void> {
-    const timeEntry = await this.timeTrackingRepository.findOne({
-      where: { id },
-    });
-
-    if (!timeEntry) {
-      throw new NotFoundException(`Запись времени с ID ${id} не найдена`);
+  async deleteTimeEntry(id: number, userId: number): Promise<void> {
+    const result = await this.timeTrackingRepository.delete({ id, userId });
+    if (!result.affected) {
+      throw new NotFoundException('Запись времени не найдена');
     }
+  }
 
-    await this.timeTrackingRepository.remove(timeEntry);
+  private async findOwnedEntry(id: number, userId: number): Promise<TimeTracking> {
+    const entry = await this.timeTrackingRepository.findOne({
+      where: { id, userId },
+    });
+    if (!entry) {
+      throw new NotFoundException('Запись времени не найдена');
+    }
+    return entry;
   }
 }

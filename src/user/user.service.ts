@@ -66,6 +66,10 @@ export class UserService {
     return this.userRepository.find();
   }
 
+  getUsersForReport(): Promise<User[]> {
+    return this.userRepository.find({ relations: ['department'], order: { id: 'ASC' } });
+  }
+
   async getUsersPaginated(
     page: number = 1,
     limit: number = 10,

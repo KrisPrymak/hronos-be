@@ -8,6 +8,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../user/role.enum';
+import { toCsv } from './report-csv';
 
 @ApiTags('reports')
 @Controller('reports')
@@ -25,20 +26,15 @@ export class ReportsController {
   @ApiOperation({ summary: 'Скачать отчет по всем сотрудникам (CSV) (только для админов)' })
   @ApiResponse({ status: 200, description: 'CSV файл с данными сотрудников' })
   async downloadUsersReport(@Res() res: Response) {
-    const users = await this.userService.getAllUsers();
+    const users = await this.userService.getUsersForReport();
+    const csv = toCsv([
+      ['ID', 'Имя', 'Email', 'Департамент'],
+      ...users.map((user) => [
+        user.id, user.name, user.email, user.department?.name ?? 'Не указан',
+      ]),
+    ]);
 
-    // Создаем CSV контент
-    const csvHeader = 'ID,Имя,Email,Департамент\n';
-    const csvData = users
-      .map(
-        (user) =>
-          `${user.id},"${user.name}","${user.email}","${user.department?.name || 'Не указан'}"`,
-      )
-      .join('\n');
-
-    const csv = csvHeader + csvData;
-
-    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
       'attachment; filename="users-report.csv"',
@@ -55,17 +51,12 @@ export class ReportsController {
   async downloadProjectsReport(@Res() res: Response) {
     const projects = await this.projectService.getAllProjects();
 
-    const csvHeader = 'ID,Название,Описание\n';
-    const csvData = projects
-      .map(
-        (project) =>
-          `${project.id},"${project.name}","${project.description || ''}"`,
-      )
-      .join('\n');
+    const csv = toCsv([
+      ['ID', 'Название', 'Описание'],
+      ...projects.map((project) => [project.id, project.name, project.description ?? '']),
+    ]);
 
-    const csv = csvHeader + csvData;
-
-    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
       'attachment; filename="projects-report.csv"',
@@ -82,17 +73,19 @@ export class ReportsController {
   async downloadFeedbackReport(@Res() res: Response) {
     const feedbacks = await this.feedbackService.getAllFeedbacks();
 
-    const csvHeader = 'ID,Сотрудник,Рейтинг,Текст,Прочитан,Дата создания\n';
-    const csvData = feedbacks
-      .map(
-        (feedback) =>
-          `${feedback.id},"${feedback.user?.name || 'Неизвестно'}",${feedback.rating},"${feedback.text.replace(/"/g, '""')}","${feedback.isRead ? 'Да' : 'Нет'}","${feedback.createdAt.toISOString().split('T')[0]}"`,
-      )
-      .join('\n');
+    const csv = toCsv([
+      ['ID', 'Сотрудник', 'Рейтинг', 'Текст', 'Прочитан', 'Дата создания'],
+      ...feedbacks.map((feedback) => [
+        feedback.id,
+        feedback.user?.name ?? 'Неизвестно',
+        feedback.rating,
+        feedback.text,
+        feedback.isRead ? 'Да' : 'Нет',
+        feedback.createdAt.toISOString().slice(0, 10),
+      ]),
+    ]);
 
-    const csv = csvHeader + csvData;
-
-    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
       'attachment; filename="feedback-report.csv"',
@@ -107,7 +100,7 @@ export class ReportsController {
   @ApiOperation({ summary: 'Получить отчет по всем сотрудникам (JSON) (только для админов)' })
   @ApiResponse({ status: 200, description: 'JSON с данными сотрудников' })
   async getUsersReportJson() {
-    return this.userService.getAllUsers();
+    return this.userService.getUsersForReport();
   }
 
   @Get('projects/json')

@@ -1,4 +1,4 @@
-import { IsInt, IsISO8601, IsOptional, Matches, Min } from '@nestjs/class-validator';
+import { IsInt, IsISO8601, IsNumber, IsOptional, Matches, Max, Min } from '@nestjs/class-validator';
 
 export class CreateTimeEntryDto {
   @IsInt()
@@ -9,10 +9,16 @@ export class CreateTimeEntryDto {
   @IsISO8601({ strict: true })
   date: string;
 
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(24)
   hours: number;
 }
 
 export class UpdateTimeEntryDto {
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(24)
   hours: number;
 
   @IsOptional()

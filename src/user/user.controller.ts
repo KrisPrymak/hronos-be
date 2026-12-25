@@ -12,6 +12,9 @@ import {
   UploadedFile,
   BadRequestException,
   UseGuards,
+  Req,
+  ForbiddenException,
+  ParseIntPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -35,6 +38,8 @@ import { Roles } from '../auth/roles.decorator';
 import { Role } from './role.enum';
 
 import { UpdateUserRoleDto } from './update-user-role.dto';
+
+type UserRequest = { user: { userId: number; role: Role } };
 
 @ApiTags('users')
 @Controller('users')
@@ -206,6 +211,8 @@ export class UserController {
   }
 
   @Put(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Обновить данные пользователя' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID пользователя' })
   @ApiBody({
@@ -228,30 +235,41 @@ export class UserController {
   @ApiResponse({ status: 200, description: 'Пользователь успешно обновлен' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
   async updateUser(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) userId: number,
+    @Req() { user }: UserRequest,
     @Body()
-    updateData: {
+    data: {
       name?: string;
       email?: string;
       departmentId?: number;
       positionId?: number;
-      role?: string;
+      role?: Role;
     },
   ): Promise<User> {
-    const userId = parseInt(id, 10);
-    if (isNaN(userId)) {
-      throw new BadRequestException('ID пользователя должен быть числом');
+    if (user.role !== Role.SUPER_ADMIN) {
+      if (user.userId !== userId || data.role !== undefined) {
+        throw new ForbiddenException('Недостаточно прав для изменения пользователя');
+      }
+      return this.userService.updateUser(userId, {
+        name: data.name,
+        email: data.email,
+      });
     }
 
-    // Преобразуем role из строки в enum, если он передан
-    const updateDataWithRole = {
-      ...updateData,
-      role: updateData.role
-        ? (Role[updateData.role.toUpperCase() as keyof typeof Role] as Role)
-        : undefined,
-    };
+    if (data.role !== undefined && !Object.values(Role).includes(data.role)) {
+      throw new BadRequestException('Недопустимая роль');
+    }
+    if (data.role !== undefined && user.userId === userId && data.role !== user.role) {
+      throw new ForbiddenException('Нельзя изменить собственную роль');
+    }
 
-    return this.userService.updateUser(userId, updateDataWithRole);
+    return this.userService.updateUser(userId, {
+      name: data.name,
+      email: data.email,
+      departmentId: data.departmentId,
+      positionId: data.positionId,
+      role: data.role,
+    });
   }
 
   @Delete(':id')

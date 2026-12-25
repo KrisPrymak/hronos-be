@@ -22,6 +22,8 @@ import {
 import { FeedbackService } from './feedback.service';
 import { Feedback } from './feedback.entity';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
 import { CreateFeedbackDto } from './create-feedback.dto';
 
 import { Role } from '../user/role.enum';
@@ -100,6 +102,9 @@ export class FeedbackController {
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Получить все отзывы' })
   @ApiResponse({ status: 200, description: 'Список всех отзывов' })
   async getAllFeedbacks(): Promise<Feedback[]> {
@@ -107,6 +112,9 @@ export class FeedbackController {
   }
 
   @Get('unread')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Получить непрочитанные отзывы' })
   @ApiResponse({ status: 200, description: 'Список непрочитанных отзывов' })
   async getUnreadFeedbacks(): Promise<Feedback[]> {
@@ -114,6 +122,9 @@ export class FeedbackController {
   }
 
   @Get(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Получить отзыв по ID' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID отзыва' })
   @ApiResponse({ status: 200, description: 'Отзыв найден' })
@@ -127,6 +138,9 @@ export class FeedbackController {
   }
 
   @Put(':id/read')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Отметить отзыв как прочитанный' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID отзыва' })
   @ApiResponse({ status: 200, description: 'Отзыв отмечен как прочитанный' })
@@ -140,6 +154,9 @@ export class FeedbackController {
   }
 
   @Put(':id/unread')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Отметить отзыв как непрочитанный' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID отзыва' })
   @ApiResponse({ status: 200, description: 'Отзыв отмечен как непрочитанный' })
@@ -153,6 +170,9 @@ export class FeedbackController {
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Удалить отзыв' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID отзыва' })
   @ApiResponse({ status: 200, description: 'Отзыв успешно удален' })

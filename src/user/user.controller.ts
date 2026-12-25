@@ -48,9 +48,9 @@ export class UserController {
 
   @Put(':id/role')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.SUPER_ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Обновить роль пользователя (только для админов)' })
+  @ApiOperation({ summary: 'Обновить роль пользователя (только для супер-администраторов)' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID пользователя' })
   @ApiBody({ type: UpdateUserRoleDto })
   @ApiResponse({
@@ -60,12 +60,12 @@ export class UserController {
   @ApiResponse({ status: 403, description: 'Недостаточно прав' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
   async updateUserRole(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) userId: number,
+    @Req() { user }: UserRequest,
     @Body() body: UpdateUserRoleDto,
   ): Promise<User> {
-    const userId = parseInt(id, 10);
-    if (isNaN(userId)) {
-      throw new BadRequestException('ID пользователя должен быть числом');
+    if (user.userId === userId && body.role !== user.role) {
+      throw new ForbiddenException('Нельзя изменить собственную роль');
     }
     return this.userService.updateRole(userId, body.role);
   }

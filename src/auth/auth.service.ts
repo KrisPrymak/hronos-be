@@ -91,7 +91,7 @@ export class AuthService {
       throw new BadRequestException('Неверный или устаревший токен');
     }
 
-    if (user.resetPasswordExpires < new Date()) {
+    if (!user.resetPasswordExpires || user.resetPasswordExpires <= new Date()) {
       throw new BadRequestException('Срок действия токена истек');
     }
 

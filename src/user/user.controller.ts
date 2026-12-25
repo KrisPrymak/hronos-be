@@ -37,6 +37,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from './role.enum';
 
+import { CreateEmployeeDto } from './create-employee.dto';
 import { UpdateUserRoleDto } from './update-user-role.dto';
 
 type UserRequest = { user: { userId: number; role: Role } };
@@ -91,7 +92,7 @@ export class UserController {
           format: 'binary',
         },
       },
-      required: ['name', 'email', 'departmentId', 'positionId'],
+      required: ['name', 'email', 'password', 'departmentId', 'positionId'],
     },
   })
   @ApiResponse({ status: 201, description: 'Пользователь успешно создан' })
@@ -123,29 +124,18 @@ export class UserController {
     }),
   )
   async createUser(
-    @Body()
-    body: {
-      name: string;
-      email: string;
-      password?: string;
-      departmentId: string;
-      positionId: string;
-      role?: string;
-    },
+    @Body() body: CreateEmployeeDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const photoUrl = file ? `/uploads/avatars/${file.filename}` : undefined;
-    const role = body.role
-      ? Role[body.role.toUpperCase() as keyof typeof Role] || Role.USER
-      : undefined;
     return this.userService.createUser(
       body.name,
       body.email,
-      parseInt(body.departmentId),
-      parseInt(body.positionId),
+      Number(body.departmentId),
+      Number(body.positionId),
       body.password,
       photoUrl,
-      role,
+      body.role,
     );
   }
 

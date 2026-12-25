@@ -1,5 +1,6 @@
 import {
   Injectable,
+  BadRequestException,
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
@@ -26,7 +27,7 @@ export class UserService {
     email: string,
     departmentId: number,
     positionId: number,
-    password?: string,
+    password: string,
     photo?: string,
     role?: Role,
   ): Promise<User> {
@@ -42,9 +43,10 @@ export class UserService {
     await this.departmentService.getDepartmentById(departmentId);
     await this.positionService.getPositionById(positionId);
 
-    const hashedPassword = password
-      ? await bcrypt.hash(password, 10)
-      : undefined;
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw new BadRequestException('Пароль должен занимать не более 72 байт');
+    }
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = this.userRepository.create({
       name,
@@ -55,7 +57,9 @@ export class UserService {
       photo,
       role: role || Role.USER, // По умолчанию роль USER
     });
-    return this.userRepository.save(user);
+    const saved = await this.userRepository.save(user);
+    delete saved.password;
+    return saved;
   }
 
   async getAllUsers(): Promise<User[]> {

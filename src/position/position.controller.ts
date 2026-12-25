@@ -1,5 +1,6 @@
 import {
   Controller,
+  UseGuards,
   Post,
   Get,
   Put,
@@ -10,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiTags,
+  ApiBearerAuth,
   ApiOperation,
   ApiResponse,
   ApiBody,
@@ -18,12 +20,20 @@ import {
 import { PositionService } from './position.service';
 import { Position } from './position.entity';
 
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { Role } from '../user/role.enum';
+
 @ApiTags('positions')
 @Controller('positions')
 export class PositionController {
   constructor(private readonly positionService: PositionService) {}
 
   @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Создать новую должность' })
   @ApiBody({
     description: 'Данные для создания должности',
@@ -67,6 +77,9 @@ export class PositionController {
   }
 
   @Put(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Обновить должность' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID должности' })
   @ApiBody({
@@ -101,6 +114,9 @@ export class PositionController {
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Удалить должность' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID должности' })
   @ApiResponse({ status: 200, description: 'Должность успешно удалена' })

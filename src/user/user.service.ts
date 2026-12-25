@@ -86,6 +86,13 @@ export class UserService {
     };
   }
 
+  findSessionUser(id: number): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: { id },
+      select: ['id', 'email', 'role'],
+    });
+  }
+
   async getUserById(id: number): Promise<User> {
 
     const user = await this.userRepository.findOne({

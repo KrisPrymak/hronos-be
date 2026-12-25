@@ -63,7 +63,7 @@ async function createApp() {
 
 async function bootstrap() {
   const appInstance = await createApp();
-  await appInstance.listen(process.env.PORT ?? 3001);
+  await appInstance.listen(process.env.PORT ?? 3001, process.env.HOST ?? '0.0.0.0');
   console.log(`Сервер запущен на http://localhost:3001`);
   console.log(`Swagger документация доступна на http://localhost:3001/api`);
   console.log(

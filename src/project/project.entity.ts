@@ -1,9 +1,12 @@
-import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, DeleteDateColumn } from 'typeorm';
 
 @Entity()
 export class Project {
   @PrimaryGeneratedColumn()
   id: number;
+
+  @DeleteDateColumn()
+  archivedAt: Date | null;
 
   @Column()
   name: string;

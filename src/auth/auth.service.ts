@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UserService } from '../user/user.service';
 import { User } from '../user/user.entity';
@@ -10,6 +10,8 @@ import * as crypto from 'crypto';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly jwtService: JwtService,
     private readonly userService: UserService,
@@ -22,10 +24,8 @@ export class AuthService {
       userData.name,
       userData.email,
       userData.departmentId,
-      userData.positionId,
+      Number(userData.positionId),
       userData.password,
-      undefined, // photo
-      userData.role, // role
     );
     return this.generateJwt(user);
   }
@@ -41,18 +41,7 @@ export class AuthService {
       sub: user.id,
       role: (user.role as Role) || Role.USER, // Если роль не установлена, используем USER по умолчанию
     };
-    console.log('=== GENERATING JWT TOKEN ===');
-    console.log('User ID:', user.id);
-    console.log('User Email:', user.email);
-    console.log('User Role:', user.role);
-    console.log('JWT Payload:', JSON.stringify(payload, null, 2));
-    const token = this.jwtService.sign(payload);
-    console.log(
-      'Token generated (first 50 chars):',
-      token.substring(0, 50) + '...',
-    );
-    console.log('=============================');
-    return token;
+    return this.jwtService.sign(payload);
   }
 
   async validateUser(email: string, pass: string): Promise<User> {
@@ -67,37 +56,70 @@ export class AuthService {
     return user;
   }
 
-  async forgotPassword(email: string): Promise<{ message: string; token: string }> {
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    const apiKey = process.env.RESEND_API_KEY;
+    const from = process.env.PASSWORD_RESET_FROM;
+    const frontendUrl = process.env.FRONTEND_URL;
+    if (!apiKey || !from || !frontendUrl) {
+      throw new ServiceUnavailableException('Восстановление пароля временно недоступно');
+    }
+
+    const link = new URL('/reset-password', frontendUrl);
+    const response = { message: 'Если аккаунт существует, мы отправим ссылку для сброса пароля.' };
     const user = await this.userService.findOneByEmail(email);
     if (!user) {
-      throw new NotFoundException('Пользователь с таким email не найден');
+      return response;
     }
 
     const token = crypto.randomBytes(32).toString('hex');
-    const expires = new Date();
-    expires.setHours(expires.getHours() + 1); // Токен действует 1 час
+    const digest = crypto.createHash('sha256').update(token).digest('hex');
+    const expires = new Date(Date.now() + 60 * 60 * 1000);
+    const cooldownThreshold = new Date(expires.getTime() - 60 * 1000);
+    if (!(await this.userService.setResetToken(user.id, digest, expires, cooldownThreshold))) {
+      return response;
+    }
 
-    await this.userService.setResetToken(user.id, token, expires);
+    link.searchParams.set('token', token);
+    try {
+      const delivery = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from,
+          to: [user.email],
+          subject: 'Восстановление пароля в Хроносе',
+          text: `Ссылка действует один час: ${link.toString()}`,
+        }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!delivery.ok) {
+        throw new Error('Почтовый сервис отклонил запрос');
+      }
+    } catch {
+      await this.userService.clearResetToken(user.id, digest);
+      this.logger.warn('Не удалось отправить письмо для восстановления пароля');
+    }
 
-    return {
-      message: 'Токен для сброса пароля создан. В реальном приложении он был бы отправлен на email.',
-      token,
-    };
+    return response;
   }
 
-  async resetPassword(token: string, newPassword: string): Promise<string> {
-    const user = await this.userService.findUserByResetToken(token);
-    if (!user) {
+  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+    if (Buffer.byteLength(newPassword, 'utf8') > 72) {
+      throw new BadRequestException('Пароль должен занимать не более 72 байт');
+    }
+
+    const digest = crypto.createHash('sha256').update(token).digest('hex');
+    if (!(await this.userService.hasValidResetToken(digest))) {
+      throw new BadRequestException('Неверный или устаревший токен');
+    }
+    const password = await bcrypt.hash(newPassword, 10);
+    if (!(await this.userService.consumeResetToken(digest, password))) {
       throw new BadRequestException('Неверный или устаревший токен');
     }
 
-    if (user.resetPasswordExpires < new Date()) {
-      throw new BadRequestException('Срок действия токена истек');
-    }
-
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await this.userService.updatePassword(user.id, hashedPassword);
-
-    return 'Пароль успешно изменен';
+    return { message: 'Пароль успешно изменен' };
   }
 }

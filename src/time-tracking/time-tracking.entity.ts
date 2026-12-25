@@ -14,9 +14,14 @@ export class TimeTracking {
   id: number;
 
   @Column({ type: 'date' })
-  date: Date;
+  date: string;
 
-  @Column({ type: 'decimal', precision: 5, scale: 2 })
+  @Column({
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    transformer: { to: (hours: number) => hours, from: (hours: string) => Number(hours) },
+  })
   hours: number;
 
   @ManyToOne(() => User, { nullable: false })

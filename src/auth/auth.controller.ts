@@ -1,7 +1,8 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import { Controller, Post, Body, Header, HttpCode } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { CreateUserDto } from '../user/create-user.dto';
+import { ForgotPasswordDto, ResetPasswordDto } from './password-reset.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -9,6 +10,7 @@ export class AuthController {
   constructor(private authService: AuthService) {}
 
   @Post('register')
+  @Header('Content-Type', 'text/plain; charset=utf-8')
   @ApiOperation({ summary: 'Регистрация нового пользователя' })
   @ApiBody({
     description: 'Данные для регистрации пользователя',
@@ -27,6 +29,8 @@ export class AuthController {
   }
 
   @Post('login')
+  @HttpCode(200)
+  @Header('Content-Type', 'text/plain; charset=utf-8')
   @ApiOperation({ summary: 'Вход пользователя в систему' })
   @ApiBody({
     description: 'Email и пароль для входа',
@@ -52,35 +56,18 @@ export class AuthController {
   }
 
   @Post('forgot-password')
-  @ApiOperation({ summary: 'Запрос на сброс пароля' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['email'],
-      properties: {
-        email: { type: 'string', example: 'ivan@example.com' },
-      },
-    },
-  })
-  @ApiResponse({ status: 200, description: 'Токен сброса создан' })
-  async forgotPassword(@Body() body: { email: string }) {
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Запросить ссылку для сброса пароля' })
+  @ApiBody({ type: ForgotPasswordDto })
+  async forgotPassword(@Body() body: ForgotPasswordDto) {
     return this.authService.forgotPassword(body.email);
   }
 
   @Post('reset-password')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Сброс пароля с использованием токена' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['token', 'newPassword'],
-      properties: {
-        token: { type: 'string', description: 'Токен из forgot-password' },
-        newPassword: { type: 'string', example: 'newSecurePassword123' },
-      },
-    },
-  })
-  @ApiResponse({ status: 200, description: 'Пароль успешно изменен' })
-  async resetPassword(@Body() body: { token: string; newPassword: string }) {
+  @ApiBody({ type: ResetPasswordDto })
+  async resetPassword(@Body() body: ResetPasswordDto) {
     return this.authService.resetPassword(body.token, body.newPassword);
   }
 }

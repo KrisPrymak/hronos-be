@@ -2,6 +2,7 @@ import {
   Column,
   PrimaryGeneratedColumn,
   Entity,
+  DeleteDateColumn,
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
@@ -14,6 +15,9 @@ export class User {
   @PrimaryGeneratedColumn()
   id: number;
 
+  @DeleteDateColumn()
+  archivedAt: Date | null;
+
   @Column()
   name: string;
 
@@ -23,11 +27,11 @@ export class User {
   @Column({ select: false, nullable: true }) // nullable: true чтобы старые записи не сломались сразу
   password?: string;
 
-  @Column({ nullable: true, select: false })
-  resetPasswordToken: string;
+  @Column({ type: 'varchar', nullable: true, select: false })
+  resetPasswordToken: string | null;
 
   @Column({ type: 'timestamp', nullable: true, select: false })
-  resetPasswordExpires: Date;
+  resetPasswordExpires: Date | null;
 
   @ManyToOne(() => Position, (position) => position.users, {
     nullable: false,
@@ -40,6 +44,12 @@ export class User {
 
   @Column({ nullable: true })
   photo: string;
+
+  @Column({ type: 'bytea', nullable: true, select: false })
+  avatarBytes?: Buffer;
+
+  @Column({ type: 'varchar', nullable: true, select: false })
+  avatarMime?: string;
 
   @ManyToOne(() => Department, (department) => department.users, {
     nullable: false,

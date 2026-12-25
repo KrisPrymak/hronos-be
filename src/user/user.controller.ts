@@ -7,11 +7,15 @@ import {
   Body,
   Query,
   Param,
-  NotFoundException,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
   UseGuards,
+  Req,
+  ForbiddenException,
+  ParseIntPipe,
+  ParseUUIDPipe,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -24,35 +28,32 @@ import {
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
 import { UserService } from './user.service';
 import { User } from './user.entity';
+import { toPublicUser } from './public-user';
 import type { Express } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from './role.enum';
 
+import { readAvatar, avatarUploadOptions } from '../upload/avatar-file';
+import { UpdateUserDto } from './update-user.dto';
+import { CreateEmployeeDto } from './create-employee.dto';
 import { UpdateUserRoleDto } from './update-user-role.dto';
+
+type UserRequest = { user: { userId: number; role: Role } };
 
 @ApiTags('users')
 @Controller('users')
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
-  @Post('init-super-admin')
-  @ApiOperation({ summary: 'Инициализировать первого Супер Админа' })
-  @ApiResponse({ status: 201, description: 'Супер админ создан' })
-  async initSuperAdmin() {
-    return this.userService.initSuperAdmin();
-  }
-
   @Put(':id/role')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.SUPER_ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Обновить роль пользователя (только для админов)' })
+  @ApiOperation({ summary: 'Обновить роль пользователя (только для супер-администраторов)' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID пользователя' })
   @ApiBody({ type: UpdateUserRoleDto })
   @ApiResponse({
@@ -62,14 +63,14 @@ export class UserController {
   @ApiResponse({ status: 403, description: 'Недостаточно прав' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
   async updateUserRole(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) userId: number,
+    @Req() { user }: UserRequest,
     @Body() body: UpdateUserRoleDto,
-  ): Promise<User> {
-    const userId = parseInt(id, 10);
-    if (isNaN(userId)) {
-      throw new BadRequestException('ID пользователя должен быть числом');
+  ) {
+    if (user.userId === userId && body.role !== user.role) {
+      throw new ForbiddenException('Нельзя изменить собственную роль');
     }
-    return this.userService.updateRole(userId, body.role);
+    return toPublicUser(await this.userService.updateRole(userId, body.role));
   }
 
   @Post()
@@ -93,7 +94,7 @@ export class UserController {
           format: 'binary',
         },
       },
-      required: ['name', 'email', 'departmentId', 'positionId'],
+      required: ['name', 'email', 'password', 'departmentId', 'positionId'],
     },
   })
   @ApiResponse({ status: 201, description: 'Пользователь успешно создан' })
@@ -103,52 +104,21 @@ export class UserController {
     status: 409,
     description: 'Пользователь с таким email уже существует',
   })
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: './uploads/avatars',
-        filename: (req, file, callback) => {
-          const uniqueSuffix =
-            Date.now() + '-' + Math.round(Math.random() * 1e9);
-          callback(null, `avatar-${uniqueSuffix}${extname(file.originalname)}`);
-        },
-      }),
-      fileFilter: (req, file, cb) => {
-        if (!file.originalname.match(/\.(jpg|jpeg|png|gif)$/)) {
-          return cb(null, false);
-        }
-        cb(null, true);
-      },
-      limits: {
-        fileSize: 5 * 1024 * 1024, // 5MB
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', avatarUploadOptions))
   async createUser(
-    @Body()
-    body: {
-      name: string;
-      email: string;
-      password?: string;
-      departmentId: string;
-      positionId: string;
-      role?: string;
-    },
+    @Body() body: CreateEmployeeDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    const photoUrl = file ? `/uploads/avatars/${file.filename}` : undefined;
-    const role = body.role
-      ? Role[body.role.toUpperCase() as keyof typeof Role] || Role.USER
-      : undefined;
-    return this.userService.createUser(
+    const user = await this.userService.createUser(
       body.name,
       body.email,
-      parseInt(body.departmentId),
-      parseInt(body.positionId),
+      Number(body.departmentId),
+      Number(body.positionId),
       body.password,
-      photoUrl,
-      role,
+      readAvatar(file),
+      body.role,
     );
+    return toPublicUser(user);
   }
 
   @Get()
@@ -157,7 +127,7 @@ export class UserController {
   @ApiOperation({
     summary: 'Получить пользователей',
     description:
-      'Если переданы page и limit - возвращает с пагинацией, иначе всех пользователей. Доступно всем авторизованным пользователям.',
+      'При передаче page или limit возвращает страницу, иначе полный список. Доступно всем авторизованным пользователям.',
   })
   @ApiQuery({
     name: 'page',
@@ -178,20 +148,27 @@ export class UserController {
     description: 'Список пользователей (с пагинацией или полный)',
   })
   async getUsers(@Query('page') page?: string, @Query('limit') limit?: string) {
-    // Если переданы параметры пагинации - используем пагинацию
-    if (page && limit) {
-      const pageNum = parseInt(page, 10);
-      const limitNum = parseInt(limit, 10);
-
-      if (isNaN(pageNum) || isNaN(limitNum)) {
-        throw new NotFoundException('page и limit должны быть числами');
-      }
-
-      return this.userService.getUsersPaginated(pageNum, limitNum);
+    if (page === undefined && limit === undefined) {
+      return this.userService.getAllUsers();
     }
 
-    // Иначе возвращаем всех пользователей
-    return this.userService.getAllUsers();
+    const pageNum = Number(page ?? '1');
+    const limitNum = Number(limit ?? '10');
+    if (
+      !Number.isSafeInteger(pageNum) || pageNum < 1 ||
+      !Number.isSafeInteger(limitNum) || limitNum < 1 || limitNum > 100 ||
+      !Number.isSafeInteger((pageNum - 1) * limitNum)
+    ) {
+      throw new BadRequestException('page и limit должны быть положительными целыми числами, limit не больше 100');
+    }
+
+    return this.userService.getUsersPaginated(pageNum, limitNum);
+  }
+
+  @Get('avatars/:key')
+  async getAvatar(@Param('key', ParseUUIDPipe) key: string): Promise<StreamableFile> {
+    const avatar = await this.userService.getAvatar(key);
+    return new StreamableFile(avatar.bytes, { type: avatar.mime });
   }
 
   @Get(':id')
@@ -213,6 +190,10 @@ export class UserController {
   }
 
   @Put(':id')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiConsumes('application/json', 'multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', avatarUploadOptions))
   @ApiOperation({ summary: 'Обновить данные пользователя' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID пользователя' })
   @ApiBody({
@@ -235,30 +216,36 @@ export class UserController {
   @ApiResponse({ status: 200, description: 'Пользователь успешно обновлен' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
   async updateUser(
-    @Param('id') id: string,
-    @Body()
-    updateData: {
-      name?: string;
-      email?: string;
-      departmentId?: number;
-      positionId?: number;
-      role?: string;
-    },
-  ): Promise<User> {
-    const userId = parseInt(id, 10);
-    if (isNaN(userId)) {
-      throw new BadRequestException('ID пользователя должен быть числом');
+    @Param('id', ParseIntPipe) userId: number,
+    @Req() { user }: UserRequest,
+    @Body() data: UpdateUserDto,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (user.role !== Role.SUPER_ADMIN) {
+      if (user.userId !== userId || data.role !== undefined) {
+        throw new ForbiddenException('Недостаточно прав для изменения пользователя');
+      }
+      const saved = await this.userService.updateUser(userId, {
+        name: data.name,
+        email: data.email,
+        avatar: readAvatar(file),
+      });
+      return toPublicUser(saved);
     }
 
-    // Преобразуем role из строки в enum, если он передан
-    const updateDataWithRole = {
-      ...updateData,
-      role: updateData.role
-        ? (Role[updateData.role.toUpperCase() as keyof typeof Role] as Role)
-        : undefined,
-    };
+    if (data.role !== undefined && user.userId === userId && data.role !== user.role) {
+      throw new ForbiddenException('Нельзя изменить собственную роль');
+    }
 
-    return this.userService.updateUser(userId, updateDataWithRole);
+    const saved = await this.userService.updateUser(userId, {
+      name: data.name,
+      email: data.email,
+      departmentId: data.departmentId ? Number(data.departmentId) : undefined,
+      positionId: data.positionId ? Number(data.positionId) : undefined,
+      role: data.role,
+      avatar: readAvatar(file),
+    });
+    return toPublicUser(saved);
   }
 
   @Delete(':id')
@@ -270,11 +257,19 @@ export class UserController {
   @ApiResponse({ status: 200, description: 'Пользователь успешно удален' })
   @ApiResponse({ status: 403, description: 'Недостаточно прав' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
-  async deleteUser(@Param('id') id: string): Promise<void> {
-    const userId = parseInt(id, 10);
-    if (isNaN(userId)) {
-      throw new BadRequestException('ID пользователя должен быть числом');
+  async deleteUser(
+    @Param('id', ParseIntPipe) userId: number,
+    @Req() { user }: UserRequest,
+  ): Promise<void> {
+    if (user.userId === userId) {
+      throw new ForbiddenException('Нельзя удалить собственную учетную запись');
     }
+
+    const target = await this.userService.getUserById(userId);
+    if (user.role === Role.ADMIN && target.role !== Role.USER) {
+      throw new ForbiddenException('Администратор может удалять только сотрудников');
+    }
+
     await this.userService.deleteUser(userId);
   }
 }

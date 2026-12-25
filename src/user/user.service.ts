@@ -1,16 +1,19 @@
 import {
   Injectable,
+  BadRequestException,
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
 
-import { Repository } from 'typeorm';
+import { IsNull, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { User } from './user.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DepartmentService } from '../department/department.service';
 import { PositionService } from '../position/position.service';
 import { Role } from './role.enum';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
+import type { AvatarFile } from '../upload/avatar-file';
 
 @Injectable() // Декоратор, который говорит NestJS, что этот класс является сервисом.
 export class UserService {
@@ -26,13 +29,14 @@ export class UserService {
     email: string,
     departmentId: number,
     positionId: number,
-    password?: string,
-    photo?: string,
+    password: string,
+    avatar?: AvatarFile,
     role?: Role,
   ): Promise<User> {
     // Проверяем существование пользователя с таким email
     const existingUser = await this.userRepository.findOne({
       where: { email },
+      withDeleted: true,
     });
     if (existingUser) {
       throw new ConflictException('Пользователь с таким email уже существует');
@@ -42,9 +46,10 @@ export class UserService {
     await this.departmentService.getDepartmentById(departmentId);
     await this.positionService.getPositionById(positionId);
 
-    const hashedPassword = password
-      ? await bcrypt.hash(password, 10)
-      : undefined;
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      throw new BadRequestException('Пароль должен занимать не более 72 байт');
+    }
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = this.userRepository.create({
       name,
@@ -52,14 +57,22 @@ export class UserService {
       departmentId,
       positionId,
       password: hashedPassword,
-      photo,
+      ...this.avatarFields(avatar),
       role: role || Role.USER, // По умолчанию роль USER
     });
-    return this.userRepository.save(user);
+    const saved = await this.userRepository.save(user);
+    delete saved.password;
+    delete saved.avatarBytes;
+    delete saved.avatarMime;
+    return saved;
   }
 
   async getAllUsers(): Promise<User[]> {
     return this.userRepository.find();
+  }
+
+  getUsersForReport(): Promise<User[]> {
+    return this.userRepository.find({ relations: ['department'], order: { id: 'ASC' } });
   }
 
   async getUsersPaginated(
@@ -75,6 +88,7 @@ export class UserService {
     const [users, total] = await this.userRepository.findAndCount({
       skip: (page - 1) * limit,
       take: limit,
+      order: { id: 'ASC' },
     });
 
     return {
@@ -86,13 +100,18 @@ export class UserService {
     };
   }
 
+  findSessionUser(id: number): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: { id },
+      select: ['id', 'email', 'role'],
+    });
+  }
+
   async getUserById(id: number): Promise<User> {
-    console.log('Поиск пользователя по ID:', id, typeof id);
 
     const user = await this.userRepository.findOne({
       where: { id },
     });
-    console.log('Найденный пользователь:', user);
 
     if (!user) {
       throw new NotFoundException('Пользователь не найден');
@@ -109,6 +128,7 @@ export class UserService {
       departmentId?: number;
       positionId?: number;
       role?: Role;
+      avatar?: AvatarFile;
     },
   ): Promise<User> {
     const user = await this.getUserById(id);
@@ -117,6 +137,7 @@ export class UserService {
     if (updateData.email && updateData.email !== user.email) {
       const existingUser = await this.userRepository.findOne({
         where: { email: updateData.email },
+        withDeleted: true,
       });
       if (existingUser) {
         throw new ConflictException(
@@ -142,49 +163,33 @@ export class UserService {
     if (updateData.positionId) user.positionId = updateData.positionId;
     if (updateData.role) user.role = updateData.role;
 
-    return this.userRepository.save(user);
+    Object.assign(user, this.avatarFields(updateData.avatar));
+    const saved = await this.userRepository.save(user);
+    delete saved.avatarBytes;
+    delete saved.avatarMime;
+    return saved;
   }
 
-  async updateProfile(
-    id: number,
-    updateData: {
-      name?: string;
-      email?: string;
-      departmentId?: number;
-      positionId?: number;
-    },
-  ): Promise<User> {
-    const user = await this.getUserById(id);
-
-    // Проверяем уникальность email если он обновляется
-    if (updateData.email && updateData.email !== user.email) {
-      const existingUser = await this.userRepository.findOne({
-        where: { email: updateData.email },
-      });
-      if (existingUser) {
-        throw new ConflictException(
-          'Пользователь с таким email уже существует',
-        );
-      }
+  async getAvatar(key: string): Promise<AvatarFile> {
+    const user = await this.userRepository.findOne({
+      where: { photo: `/users/avatars/${key}` },
+      select: ['id', 'avatarBytes', 'avatarMime'],
+    });
+    if (!user?.avatarBytes || !user.avatarMime) {
+      throw new NotFoundException('Аватар не найден');
     }
+    return { bytes: user.avatarBytes, mime: user.avatarMime };
+  }
 
-    // Проверяем существование департамента если он обновляется
-    if (updateData.departmentId) {
-      await this.departmentService.getDepartmentById(updateData.departmentId);
+  private avatarFields(avatar?: AvatarFile): Partial<User> {
+    if (!avatar) {
+      return {};
     }
-
-    // Проверяем существование должности если она обновляется
-    if (updateData.positionId) {
-      await this.positionService.getPositionById(updateData.positionId);
-    }
-
-    // Обновляем поля
-    if (updateData.name) user.name = updateData.name;
-    if (updateData.email) user.email = updateData.email;
-    if (updateData.departmentId) user.departmentId = updateData.departmentId;
-    if (updateData.positionId) user.positionId = updateData.positionId;
-
-    return this.userRepository.save(user);
+    return {
+      photo: `/users/avatars/${randomUUID()}`,
+      avatarBytes: avatar.bytes,
+      avatarMime: avatar.mime,
+    };
   }
 
   async updateRole(id: number, role: Role): Promise<User> {
@@ -193,73 +198,47 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
-  async initSuperAdmin(): Promise<User> {
-    // 1. Создаем или находим департамент
-    let department = (await this.departmentService.getAllDepartments())[0];
-    if (!department) {
-      department = await this.departmentService.createDepartment(
-        'Administration',
-        'Main department',
-      );
-    }
-
-    // 2. Создаем или находим должность
-    let position = (await this.positionService.getAllPositions())[0];
-    if (!position) {
-      position = await this.positionService.createPosition(
-        'Super Admin',
-        'System Administrator',
-      );
-    }
-
-    // 3. Создаем пользователя
-    const email = 'superadmin@hronos.com';
-    const existingUser = await this.findOneByEmail(email);
-    if (existingUser) {
-      // Если супер-админ уже есть, обновляем ему пароль (для восстановления доступа)
-      existingUser.password = await bcrypt.hash('superadmin123', 10);
-      return this.userRepository.save(existingUser);
-    }
-
-    const hashedPassword = await bcrypt.hash('superadmin123', 10);
-
-    const user = this.userRepository.create({
-      name: 'Super Admin',
-      email,
-      departmentId: department.id,
-      positionId: position.id,
-      role: Role.SUPER_ADMIN,
-      password: hashedPassword,
-    });
-
-    return this.userRepository.save(user);
+  async setResetToken(
+    id: number,
+    digest: string,
+    expires: Date,
+    cooldownThreshold: Date,
+  ): Promise<boolean> {
+    const result = await this.userRepository.update(
+      [
+        { id, resetPasswordExpires: IsNull() },
+        { id, resetPasswordExpires: LessThanOrEqual(cooldownThreshold) },
+      ],
+      { resetPasswordToken: digest, resetPasswordExpires: expires },
+    );
+    return Boolean(result.affected);
   }
 
-  async setResetToken(id: number, token: string, expires: Date): Promise<void> {
-    const user = await this.getUserById(id);
-    user.resetPasswordToken = token;
-    user.resetPasswordExpires = expires;
-    await this.userRepository.save(user);
+  async clearResetToken(id: number, digest: string): Promise<void> {
+    await this.userRepository.update(
+      { id, resetPasswordToken: digest },
+      { resetPasswordToken: null, resetPasswordExpires: null },
+    );
   }
 
-  async findUserByResetToken(token: string): Promise<User | null> {
-    return this.userRepository.findOne({
-      where: { resetPasswordToken: token },
-      select: ['id', 'password', 'resetPasswordExpires'],
+  hasValidResetToken(digest: string): Promise<boolean> {
+    return this.userRepository.existsBy({
+      resetPasswordToken: digest,
+      resetPasswordExpires: MoreThan(new Date()),
     });
   }
 
-  async updatePassword(id: number, newPasswordHash: string): Promise<void> {
-    const user = await this.getUserById(id);
-    user.password = newPasswordHash;
-    user.resetPasswordToken = null;
-    user.resetPasswordExpires = null;
-    await this.userRepository.save(user);
+  async consumeResetToken(digest: string, password: string): Promise<boolean> {
+    const result = await this.userRepository.update(
+      { resetPasswordToken: digest, resetPasswordExpires: MoreThan(new Date()) },
+      { password, resetPasswordToken: null, resetPasswordExpires: null },
+    );
+    return Boolean(result.affected);
   }
 
   async deleteUser(id: number): Promise<void> {
     const user = await this.getUserById(id);
-    await this.userRepository.remove(user);
+    await this.userRepository.softRemove(user);
   }
 
   async findOneByEmail(email: string): Promise<User | null> {

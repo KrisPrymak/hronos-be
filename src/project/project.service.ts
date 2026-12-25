@@ -6,15 +6,12 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Project } from './project.entity';
 import { Repository } from 'typeorm';
-import { TimeTracking } from '../time-tracking/time-tracking.entity';
 
 @Injectable()
 export class ProjectService {
   constructor(
     @InjectRepository(Project)
     private projectRepository: Repository<Project>,
-    @InjectRepository(TimeTracking)
-    private timeTrackingRepository: Repository<TimeTracking>,
   ) {}
 
   async createProject(
@@ -64,17 +61,6 @@ export class ProjectService {
   async deleteProject(id: number): Promise<void> {
     const project = await this.getProjectById(id);
 
-    // Проверяем, есть ли связанные записи времени
-    const timeEntries = await this.timeTrackingRepository.find({
-      where: { projectId: id },
-    });
-
-    if (timeEntries.length > 0) {
-      throw new BadRequestException(
-        `Невозможно удалить проект. Существует ${timeEntries.length} записей времени, связанных с этим проектом. Сначала удалите или измените эти записи.`,
-      );
-    }
-
-    await this.projectRepository.remove(project);
+    await this.projectRepository.softRemove(project);
   }
 }

@@ -1,5 +1,6 @@
 import {
   Controller,
+  UseGuards,
   Post,
   Get,
   Put,
@@ -10,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiTags,
+  ApiBearerAuth,
   ApiOperation,
   ApiResponse,
   ApiBody,
@@ -18,12 +20,20 @@ import {
 import { DepartmentService } from './department.service';
 import { Department } from './department.entity';
 
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { Role } from '../user/role.enum';
+
 @ApiTags('departments')
 @Controller('departments')
 export class DepartmentController {
   constructor(private readonly departmentService: DepartmentService) {}
 
   @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Создать новый департамент' })
   @ApiBody({
     description: 'Данные для создания департамента',
@@ -67,6 +77,9 @@ export class DepartmentController {
   }
 
   @Put(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Обновить департамент' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID департамента' })
   @ApiBody({
@@ -101,6 +114,9 @@ export class DepartmentController {
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Удалить департамент' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID департамента' })
   @ApiResponse({ status: 200, description: 'Департамент успешно удален' })

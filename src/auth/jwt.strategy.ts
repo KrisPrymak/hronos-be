@@ -1,36 +1,27 @@
 import { Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtPayload } from './jwt-payload.interface';
 import { ExtractJwt } from 'passport-jwt';
-import { Role } from '../user/role.enum';
+import { getJwtSecret } from './jwt-config';
+import { UserService } from '../user/user.service';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor() {
+  constructor(private readonly userService: UserService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      secretOrKey: 'yourSecretKey', // Тот же секрет, что мы использовали при создании JWT
+      secretOrKey: getJwtSecret(),
+      algorithms: ['HS256'],
     });
   }
 
-  validate(payload: JwtPayload) {
-    // Логирование для отладки
-    console.log('=== JWT STRATEGY VALIDATE ===');
-    console.log('JWT Payload:', JSON.stringify(payload, null, 2));
-    console.log('Payload sub (userId):', payload.sub);
-    console.log('Payload email:', payload.email);
-    console.log('Payload role:', payload.role);
+  async validate(payload: JwtPayload) {
+    const user = await this.userService.findSessionUser(payload.sub);
+    if (!user || user.role !== payload.role) {
+      throw new UnauthorizedException('Войдите заново');
+    }
 
-    const user = {
-      userId: payload.sub,
-      email: payload.email,
-      role: (payload.role as Role) || Role.USER, // Если роль не установлена, используем USER по умолчанию
-    };
-
-    console.log('Returned user object:', JSON.stringify(user, null, 2));
-    console.log('==============================');
-
-    return user; // Данные из payload токена
+    return { userId: user.id, email: user.email, role: user.role };
   }
 }

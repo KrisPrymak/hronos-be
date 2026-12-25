@@ -22,6 +22,8 @@ import {
 import { FeedbackService } from './feedback.service';
 import { Feedback } from './feedback.entity';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
 import { CreateFeedbackDto } from './create-feedback.dto';
 
 import { Role } from '../user/role.enum';
@@ -32,9 +34,7 @@ interface RequestWithUser extends Request {
     email: string;
     role: Role;
   };
-  headers: Request['headers'] & {
-    authorization?: string;
-  };
+
 }
 
 @ApiTags('feedback')
@@ -68,38 +68,17 @@ export class FeedbackController {
     @Request() req: RequestWithUser,
     @Body() createFeedbackDto: CreateFeedbackDto,
   ): Promise<Feedback> {
-    // Подробное логирование для отладки
-    console.log('=== FEEDBACK REQUEST ===');
-    console.log('Headers:', JSON.stringify(req.headers, null, 2));
-    console.log('Authorization header:', req.headers.authorization);
-    console.log('User from token:', req.user);
-    console.log('User userId:', req.user?.userId);
-    console.log('Body:', createFeedbackDto);
-    console.log('========================');
-
-    // Проверка наличия пользователя
-    if (!req.user) {
-      console.error('ERROR: req.user is undefined!');
-      throw new BadRequestException('Пользователь не найден в токене');
-    }
-
-    if (!req.user.userId) {
-      console.error('ERROR: req.user.userId is undefined!');
-      console.error('req.user:', JSON.stringify(req.user, null, 2));
-      throw new BadRequestException('userId не найден в токене');
-    }
-
-    const userId = req.user.userId;
-    console.log('Using userId:', userId);
-
     return this.feedbackService.createFeedback(
-      userId,
+      req.user.userId,
       createFeedbackDto.rating,
       createFeedbackDto.text,
     );
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Получить все отзывы' })
   @ApiResponse({ status: 200, description: 'Список всех отзывов' })
   async getAllFeedbacks(): Promise<Feedback[]> {
@@ -107,6 +86,9 @@ export class FeedbackController {
   }
 
   @Get('unread')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Получить непрочитанные отзывы' })
   @ApiResponse({ status: 200, description: 'Список непрочитанных отзывов' })
   async getUnreadFeedbacks(): Promise<Feedback[]> {
@@ -114,6 +96,9 @@ export class FeedbackController {
   }
 
   @Get(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Получить отзыв по ID' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID отзыва' })
   @ApiResponse({ status: 200, description: 'Отзыв найден' })
@@ -127,6 +112,9 @@ export class FeedbackController {
   }
 
   @Put(':id/read')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Отметить отзыв как прочитанный' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID отзыва' })
   @ApiResponse({ status: 200, description: 'Отзыв отмечен как прочитанный' })
@@ -140,6 +128,9 @@ export class FeedbackController {
   }
 
   @Put(':id/unread')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Отметить отзыв как непрочитанный' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID отзыва' })
   @ApiResponse({ status: 200, description: 'Отзыв отмечен как непрочитанный' })
@@ -153,6 +144,9 @@ export class FeedbackController {
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Удалить отзыв' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID отзыва' })
   @ApiResponse({ status: 200, description: 'Отзыв успешно удален' })

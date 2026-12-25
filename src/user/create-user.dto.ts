@@ -1,5 +1,4 @@
-import { IsString, IsEmail, IsNumber, IsOptional, IsEnum } from '@nestjs/class-validator';
-import { Role } from './role.enum';
+import { IsString, IsEmail, IsInt, Min, IsNumberString, MinLength } from '@nestjs/class-validator';
 
 export class CreateUserDto {
   @IsString({ message: 'Name must be a string' })
@@ -8,19 +7,14 @@ export class CreateUserDto {
   @IsEmail({}, { message: 'Invalid email format' })
   email: string;
 
-  @IsString({ message: 'Password must be a string' })
+  @IsString()
+  @MinLength(8)
   password: string;
 
-  @IsNumber(
-    { allowNaN: false, allowInfinity: false },
-    { message: 'ID должен быть числом' },
-  )
+  @IsInt()
+  @Min(1)
   departmentId: number;
 
-  @IsString({ message: 'Position must be a string' })
-  positionId: number;
-
-  @IsOptional()
-  @IsEnum(Role, { message: 'Role must be one of: user, admin, super_admin' })
-  role?: Role;
+  @IsNumberString({ no_symbols: true })
+  positionId: string;
 }

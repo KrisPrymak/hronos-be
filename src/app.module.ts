@@ -3,6 +3,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { HelloController } from './hello/hello.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { databaseOptions } from './database/database-options';
 import { User } from './user/user.entity';
 import { UserModule } from './user/user.module';
 import { JwtModule } from '@nestjs/jwt';
@@ -12,8 +13,6 @@ import { AuthService } from './auth/auth.service';
 import { AuthController } from './auth/auth.controller';
 import { ProtectedController } from './protected/protected.controller';
 import { DepartmentModule } from './department/department.module';
-import { Department } from './department/department.entity';
-import { Position } from './position/position.entity';
 import { PositionModule } from './position/position.module';
 import { Project } from './project/project.entity';
 import { ProjectController } from './project/project.controller';
@@ -32,40 +31,7 @@ import { UploadController } from './upload/upload.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forRoot({
-      type: 'postgres',
-      url: process.env.DATABASE_URL || process.env.POSTGRES_URL, // Поддержка URL подключения (Neon/Vercel)
-      host: process.env.DATABASE_URL
-        ? undefined
-        : process.env.DB_HOST || 'localhost',
-      port: process.env.DATABASE_URL
-        ? undefined
-        : parseInt(process.env.DB_PORT || '5432', 10),
-      username: process.env.DATABASE_URL
-        ? undefined
-        : process.env.DB_USERNAME || 'postgres',
-      password: process.env.DATABASE_URL
-        ? undefined
-        : process.env.DB_PASSWORD || 'postgres',
-      database: process.env.DATABASE_URL
-        ? undefined
-        : process.env.DB_DATABASE || 'nestjs_db',
-      entities: [
-        User,
-        Department,
-        Position,
-        Project,
-        TimeTracking,
-        Feedback,
-        News,
-      ],
-      synchronize: true, // В продакшене лучше отключать и использовать миграции, но для прототипа оставим true
-      logging: false,
-      ssl:
-        process.env.NODE_ENV === 'production' || process.env.DB_SSL === 'true'
-          ? { rejectUnauthorized: false }
-          : false,
-    }),
+    TypeOrmModule.forRoot(databaseOptions),
     TypeOrmModule.forFeature([Project, TimeTracking, Feedback, News, User]),
     UserModule,
     DepartmentModule,

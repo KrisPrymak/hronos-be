@@ -1,4 +1,4 @@
-import { Controller, Post, Body, HttpCode } from '@nestjs/common';
+import { Controller, Post, Body, Header, HttpCode } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { CreateUserDto } from '../user/create-user.dto';
@@ -10,6 +10,7 @@ export class AuthController {
   constructor(private authService: AuthService) {}
 
   @Post('register')
+  @Header('Content-Type', 'text/plain; charset=utf-8')
   @ApiOperation({ summary: 'Регистрация нового пользователя' })
   @ApiBody({
     description: 'Данные для регистрации пользователя',
@@ -28,6 +29,8 @@ export class AuthController {
   }
 
   @Post('login')
+  @HttpCode(200)
+  @Header('Content-Type', 'text/plain; charset=utf-8')
   @ApiOperation({ summary: 'Вход пользователя в систему' })
   @ApiBody({
     description: 'Email и пароль для входа',

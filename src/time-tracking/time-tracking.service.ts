@@ -81,12 +81,12 @@ export class TimeTrackingService {
     hours: number,
     date?: string,
   ): Promise<TimeTracking> {
-    const timeEntry = await this.findOwnedEntry(id, userId);
-    timeEntry.hours = hours;
-    if (date) {
-      timeEntry.date = date;
+    const result = await this.timeTrackingRepository.update({ id, userId }, { hours, date });
+    if (!result.affected) {
+      throw new NotFoundException('Запись времени не найдена');
     }
-    return this.timeTrackingRepository.save(timeEntry);
+
+    return this.timeTrackingRepository.findOneByOrFail({ id, userId });
   }
 
   async deleteTimeEntry(id: number, userId: number): Promise<void> {
@@ -94,15 +94,5 @@ export class TimeTrackingService {
     if (!result.affected) {
       throw new NotFoundException('Запись времени не найдена');
     }
-  }
-
-  private async findOwnedEntry(id: number, userId: number): Promise<TimeTracking> {
-    const entry = await this.timeTrackingRepository.findOne({
-      where: { id, userId },
-    });
-    if (!entry) {
-      throw new NotFoundException('Запись времени не найдена');
-    }
-    return entry;
   }
 }

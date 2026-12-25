@@ -1,4 +1,4 @@
-import { Controller, Get, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { UserService } from '../user/user.service';
@@ -9,6 +9,8 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../user/role.enum';
 import { toCsv } from './report-csv';
+import { TimeEntryPeriodDto } from '../time-tracking/time-tracking.dto';
+import { TimeTrackingService } from '../time-tracking/time-tracking.service';
 
 @ApiTags('reports')
 @Controller('reports')
@@ -17,6 +19,7 @@ export class ReportsController {
     private readonly userService: UserService,
     private readonly projectService: ProjectService,
     private readonly feedbackService: FeedbackService,
+    private readonly timeTrackingService: TimeTrackingService,
   ) {}
 
   @Get('users/csv')
@@ -122,4 +125,17 @@ export class ReportsController {
   async getFeedbackReportJson() {
     return this.feedbackService.getAllFeedbacks();
   }
+
+  @Get('time-tracking/json')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Итоги часов по сотрудникам и проектам за период' })
+  async getTimeReport(@Query() { from, to }: TimeEntryPeriodDto) {
+    if (!from || !to || from > to) {
+      throw new BadRequestException('Укажите корректные даты начала и окончания периода');
+    }
+    return this.timeTrackingService.getTimeReport(from, to);
+  }
+
 }

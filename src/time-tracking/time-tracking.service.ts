@@ -40,6 +40,25 @@ export class TimeTrackingService {
     });
   }
 
+  async getTimeReport(from: string, to: string) {
+    const rows = await this.timeTrackingRepository.createQueryBuilder('entry')
+      .innerJoin('entry.user', 'employee')
+      .innerJoin('entry.project', 'project')
+      .select('employee.id', 'userId')
+      .addSelect('employee.name', 'employee')
+      .addSelect('project.id', 'projectId')
+      .addSelect('project.name', 'project')
+      .addSelect('SUM(entry.hours)', 'hours')
+      .where('entry.date BETWEEN :from AND :to', { from, to })
+      .groupBy('employee.id')
+      .addGroupBy('project.id')
+      .orderBy('employee.id', 'ASC')
+      .addOrderBy('project.id', 'ASC')
+      .getRawMany<{ userId: number; employee: string; projectId: number; project: string; hours: string }>();
+
+    return rows.map((row) => ({ ...row, hours: Number(row.hours) }));
+  }
+
   async getTimeEntriesByUser(
     userId: number,
     from?: string,
@@ -86,7 +105,11 @@ export class TimeTrackingService {
       throw new NotFoundException('Запись времени не найдена');
     }
 
-    return this.timeTrackingRepository.findOneByOrFail({ id, userId });
+    const entry = await this.timeTrackingRepository.findOneBy({ id, userId });
+    if (!entry) {
+      throw new NotFoundException('Запись времени не найдена');
+    }
+    return entry;
   }
 
   async deleteTimeEntry(id: number, userId: number): Promise<void> {

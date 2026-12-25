@@ -193,48 +193,6 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
-  async initSuperAdmin(): Promise<User> {
-    // 1. Создаем или находим департамент
-    let department = (await this.departmentService.getAllDepartments())[0];
-    if (!department) {
-      department = await this.departmentService.createDepartment(
-        'Administration',
-        'Main department',
-      );
-    }
-
-    // 2. Создаем или находим должность
-    let position = (await this.positionService.getAllPositions())[0];
-    if (!position) {
-      position = await this.positionService.createPosition(
-        'Super Admin',
-        'System Administrator',
-      );
-    }
-
-    // 3. Создаем пользователя
-    const email = 'superadmin@hronos.com';
-    const existingUser = await this.findOneByEmail(email);
-    if (existingUser) {
-      // Если супер-админ уже есть, обновляем ему пароль (для восстановления доступа)
-      existingUser.password = await bcrypt.hash('superadmin123', 10);
-      return this.userRepository.save(existingUser);
-    }
-
-    const hashedPassword = await bcrypt.hash('superadmin123', 10);
-
-    const user = this.userRepository.create({
-      name: 'Super Admin',
-      email,
-      departmentId: department.id,
-      positionId: position.id,
-      role: Role.SUPER_ADMIN,
-      password: hashedPassword,
-    });
-
-    return this.userRepository.save(user);
-  }
-
   async setResetToken(id: number, token: string, expires: Date): Promise<void> {
     const user = await this.getUserById(id);
     user.resetPasswordToken = token;

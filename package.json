@@ -20,7 +20,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "update-user-role": "ts-node -r tsconfig-paths/register scripts/update-user-role.ts",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/data-source.ts",
-    "migration:show": "typeorm-ts-node-commonjs migration:show -d src/database/data-source.ts"
+    "migration:show": "typeorm-ts-node-commonjs migration:show -d src/database/data-source.ts",
+    "seed:test": "ts-node scripts/seed-test-data.ts"
   },
   "dependencies": {
     "@nestjs/class-validator": "^0.13.4",

@@ -87,12 +87,10 @@ export class UserService {
   }
 
   async getUserById(id: number): Promise<User> {
-    console.log('Поиск пользователя по ID:', id, typeof id);
 
     const user = await this.userRepository.findOne({
       where: { id },
     });
-    console.log('Найденный пользователь:', user);
 
     if (!user) {
       throw new NotFoundException('Пользователь не найден');

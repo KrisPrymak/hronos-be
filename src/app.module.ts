@@ -60,7 +60,7 @@ import { UploadController } from './upload/upload.controller';
         News,
       ],
       synchronize: true, // В продакшене лучше отключать и использовать миграции, но для прототипа оставим true
-      logging: true,
+      logging: false,
       ssl:
         process.env.NODE_ENV === 'production' || process.env.DB_SSL === 'true'
           ? { rejectUnauthorized: false }

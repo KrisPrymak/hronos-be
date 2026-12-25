@@ -34,9 +34,7 @@ interface RequestWithUser extends Request {
     email: string;
     role: Role;
   };
-  headers: Request['headers'] & {
-    authorization?: string;
-  };
+
 }
 
 @ApiTags('feedback')
@@ -70,32 +68,8 @@ export class FeedbackController {
     @Request() req: RequestWithUser,
     @Body() createFeedbackDto: CreateFeedbackDto,
   ): Promise<Feedback> {
-    // Подробное логирование для отладки
-    console.log('=== FEEDBACK REQUEST ===');
-    console.log('Headers:', JSON.stringify(req.headers, null, 2));
-    console.log('Authorization header:', req.headers.authorization);
-    console.log('User from token:', req.user);
-    console.log('User userId:', req.user?.userId);
-    console.log('Body:', createFeedbackDto);
-    console.log('========================');
-
-    // Проверка наличия пользователя
-    if (!req.user) {
-      console.error('ERROR: req.user is undefined!');
-      throw new BadRequestException('Пользователь не найден в токене');
-    }
-
-    if (!req.user.userId) {
-      console.error('ERROR: req.user.userId is undefined!');
-      console.error('req.user:', JSON.stringify(req.user, null, 2));
-      throw new BadRequestException('userId не найден в токене');
-    }
-
-    const userId = req.user.userId;
-    console.log('Using userId:', userId);
-
     return this.feedbackService.createFeedback(
-      userId,
+      req.user.userId,
       createFeedbackDto.rating,
       createFeedbackDto.text,
     );

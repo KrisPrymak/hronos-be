@@ -17,22 +17,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   validate(payload: JwtPayload) {
-    // Логирование для отладки
-    console.log('=== JWT STRATEGY VALIDATE ===');
-    console.log('JWT Payload:', JSON.stringify(payload, null, 2));
-    console.log('Payload sub (userId):', payload.sub);
-    console.log('Payload email:', payload.email);
-    console.log('Payload role:', payload.role);
-
     const user = {
       userId: payload.sub,
       email: payload.email,
       role: (payload.role as Role) || Role.USER, // Если роль не установлена, используем USER по умолчанию
     };
 
-    console.log('Returned user object:', JSON.stringify(user, null, 2));
-    console.log('==============================');
-
-    return user; // Данные из payload токена
+    return user;
   }
 }

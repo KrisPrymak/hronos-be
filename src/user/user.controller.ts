@@ -30,6 +30,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UserService } from './user.service';
 import { User } from './user.entity';
+import { toPublicUser } from './public-user';
 import type { Express } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -65,11 +66,11 @@ export class UserController {
     @Param('id', ParseIntPipe) userId: number,
     @Req() { user }: UserRequest,
     @Body() body: UpdateUserRoleDto,
-  ): Promise<User> {
+  ) {
     if (user.userId === userId && body.role !== user.role) {
       throw new ForbiddenException('Нельзя изменить собственную роль');
     }
-    return this.userService.updateRole(userId, body.role);
+    return toPublicUser(await this.userService.updateRole(userId, body.role));
   }
 
   @Post()
@@ -108,7 +109,7 @@ export class UserController {
     @Body() body: CreateEmployeeDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    return this.userService.createUser(
+    const user = await this.userService.createUser(
       body.name,
       body.email,
       Number(body.departmentId),
@@ -117,6 +118,7 @@ export class UserController {
       readAvatar(file),
       body.role,
     );
+    return toPublicUser(user);
   }
 
   @Get()
@@ -218,23 +220,24 @@ export class UserController {
     @Req() { user }: UserRequest,
     @Body() data: UpdateUserDto,
     @UploadedFile() file?: Express.Multer.File,
-  ): Promise<User> {
+  ) {
     if (user.role !== Role.SUPER_ADMIN) {
       if (user.userId !== userId || data.role !== undefined) {
         throw new ForbiddenException('Недостаточно прав для изменения пользователя');
       }
-      return this.userService.updateUser(userId, {
+      const saved = await this.userService.updateUser(userId, {
         name: data.name,
         email: data.email,
         avatar: readAvatar(file),
       });
+      return toPublicUser(saved);
     }
 
     if (data.role !== undefined && user.userId === userId && data.role !== user.role) {
       throw new ForbiddenException('Нельзя изменить собственную роль');
     }
 
-    return this.userService.updateUser(userId, {
+    const saved = await this.userService.updateUser(userId, {
       name: data.name,
       email: data.email,
       departmentId: data.departmentId ? Number(data.departmentId) : undefined,
@@ -242,6 +245,7 @@ export class UserController {
       role: data.role,
       avatar: readAvatar(file),
     });
+    return toPublicUser(saved);
   }
 
   @Delete(':id')

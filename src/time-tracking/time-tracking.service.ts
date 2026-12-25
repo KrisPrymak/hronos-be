@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { TimeTracking } from './time-tracking.entity';
+import { TimeEntryChange, TimeEntrySnapshot } from './time-entry-change.entity';
 import { FindOptionsWhere, Repository, Between, MoreThanOrEqual, LessThanOrEqual } from 'typeorm';
 import { UserService } from '../user/user.service';
 import { ProjectService } from '../project/project.service';
@@ -24,14 +25,17 @@ export class TimeTrackingService {
     await this.userService.getUserById(userId);
     await this.projectService.getProjectById(projectId);
 
-    const timeEntry = this.timeTrackingRepository.create({
-      userId,
-      projectId,
-      date,
-      hours,
+    return this.timeTrackingRepository.manager.transaction(async (manager) => {
+      const entry = await manager.save(TimeTracking, { userId, projectId, date, hours });
+      await manager.insert(TimeEntryChange, {
+        entryId: entry.id,
+        actorId: userId,
+        action: 'create',
+        before: null,
+        after: this.snapshot(entry),
+      });
+      return entry;
     });
-
-    return this.timeTrackingRepository.save(timeEntry);
   }
 
   async getAllTimeEntries(): Promise<TimeTracking[]> {
@@ -103,22 +107,52 @@ export class TimeTrackingService {
     hours: number,
     date?: string,
   ): Promise<TimeTracking> {
-    const result = await this.timeTrackingRepository.update({ id, userId }, { hours, date });
-    if (!result.affected) {
-      throw new NotFoundException('Запись времени не найдена');
-    }
+    return this.timeTrackingRepository.manager.transaction(async (manager) => {
+      const entry = await this.findOwnedEntry(manager.getRepository(TimeTracking), id, userId);
+      const before = this.snapshot(entry);
+      entry.hours = hours;
+      if (date !== undefined) {
+        entry.date = date;
+      }
 
-    const entry = await this.timeTrackingRepository.findOneBy({ id, userId });
+      const saved = await manager.save(entry);
+      await manager.insert(TimeEntryChange, {
+        entryId: id,
+        actorId: userId,
+        action: 'update',
+        before,
+        after: this.snapshot(saved),
+      });
+      return saved;
+    });
+  }
+
+  async deleteTimeEntry(id: number, userId: number): Promise<void> {
+    await this.timeTrackingRepository.manager.transaction(async (manager) => {
+      const entry = await this.findOwnedEntry(manager.getRepository(TimeTracking), id, userId);
+      await manager.delete(TimeTracking, { id, userId });
+      await manager.insert(TimeEntryChange, {
+        entryId: id,
+        actorId: userId,
+        action: 'delete',
+        before: this.snapshot(entry),
+        after: null,
+      });
+    });
+  }
+
+  private async findOwnedEntry(repository: Repository<TimeTracking>, id: number, userId: number) {
+    const entry = await repository.findOne({
+      where: { id, userId },
+      lock: { mode: 'pessimistic_write' },
+    });
     if (!entry) {
       throw new NotFoundException('Запись времени не найдена');
     }
     return entry;
   }
 
-  async deleteTimeEntry(id: number, userId: number): Promise<void> {
-    const result = await this.timeTrackingRepository.delete({ id, userId });
-    if (!result.affected) {
-      throw new NotFoundException('Запись времени не найдена');
-    }
+  private snapshot({ date, hours, projectId }: TimeTracking): TimeEntrySnapshot {
+    return { date, hours, projectId };
   }
 }

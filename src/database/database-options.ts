@@ -5,6 +5,7 @@ import { Feedback } from '../feedback/feedback.entity';
 import { News } from '../news/news.entity';
 import { Position } from '../position/position.entity';
 import { Project } from '../project/project.entity';
+import { TimeEntryChange } from '../time-tracking/time-entry-change.entity';
 import { TimeTracking } from '../time-tracking/time-tracking.entity';
 import { User } from '../user/user.entity';
 
@@ -20,7 +21,7 @@ const connection = url ? { url } : {
 export const databaseOptions: DataSourceOptions = {
   type: 'postgres',
   ...connection,
-  entities: [User, Department, Position, Project, TimeTracking, Feedback, News],
+  entities: [User, Department, Position, Project, TimeTracking, TimeEntryChange, Feedback, News],
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
   synchronize: false,
   ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: true } : undefined,

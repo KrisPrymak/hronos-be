@@ -281,11 +281,19 @@ export class UserController {
   @ApiResponse({ status: 200, description: 'Пользователь успешно удален' })
   @ApiResponse({ status: 403, description: 'Недостаточно прав' })
   @ApiResponse({ status: 404, description: 'Пользователь не найден' })
-  async deleteUser(@Param('id') id: string): Promise<void> {
-    const userId = parseInt(id, 10);
-    if (isNaN(userId)) {
-      throw new BadRequestException('ID пользователя должен быть числом');
+  async deleteUser(
+    @Param('id', ParseIntPipe) userId: number,
+    @Req() { user }: UserRequest,
+  ): Promise<void> {
+    if (user.userId === userId) {
+      throw new ForbiddenException('Нельзя удалить собственную учетную запись');
     }
+
+    const target = await this.userService.getUserById(userId);
+    if (user.role === Role.ADMIN && target.role !== Role.USER) {
+      throw new ForbiddenException('Администратор может удалять только сотрудников');
+    }
+
     await this.userService.deleteUser(userId);
   }
 }

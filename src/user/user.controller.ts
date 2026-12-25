@@ -7,7 +7,6 @@ import {
   Body,
   Query,
   Param,
-  NotFoundException,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
@@ -145,7 +144,7 @@ export class UserController {
   @ApiOperation({
     summary: 'Получить пользователей',
     description:
-      'Если переданы page и limit - возвращает с пагинацией, иначе всех пользователей. Доступно всем авторизованным пользователям.',
+      'При передаче page или limit возвращает страницу, иначе полный список. Доступно всем авторизованным пользователям.',
   })
   @ApiQuery({
     name: 'page',
@@ -166,20 +165,21 @@ export class UserController {
     description: 'Список пользователей (с пагинацией или полный)',
   })
   async getUsers(@Query('page') page?: string, @Query('limit') limit?: string) {
-    // Если переданы параметры пагинации - используем пагинацию
-    if (page && limit) {
-      const pageNum = parseInt(page, 10);
-      const limitNum = parseInt(limit, 10);
-
-      if (isNaN(pageNum) || isNaN(limitNum)) {
-        throw new NotFoundException('page и limit должны быть числами');
-      }
-
-      return this.userService.getUsersPaginated(pageNum, limitNum);
+    if (page === undefined && limit === undefined) {
+      return this.userService.getAllUsers();
     }
 
-    // Иначе возвращаем всех пользователей
-    return this.userService.getAllUsers();
+    const pageNum = Number(page ?? '1');
+    const limitNum = Number(limit ?? '10');
+    if (
+      !Number.isSafeInteger(pageNum) || pageNum < 1 ||
+      !Number.isSafeInteger(limitNum) || limitNum < 1 || limitNum > 100 ||
+      !Number.isSafeInteger((pageNum - 1) * limitNum)
+    ) {
+      throw new BadRequestException('page и limit должны быть положительными целыми числами, limit не больше 100');
+    }
+
+    return this.userService.getUsersPaginated(pageNum, limitNum);
   }
 
   @Get(':id')

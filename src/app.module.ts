@@ -7,6 +7,7 @@ import { User } from './user/user.entity';
 import { UserModule } from './user/user.module';
 import { JwtModule } from '@nestjs/jwt';
 import { JwtStrategy } from './auth/jwt.strategy';
+import { getJwtSecret } from './auth/jwt-config';
 import { AuthService } from './auth/auth.service';
 import { AuthController } from './auth/auth.controller';
 import { ProtectedController } from './protected/protected.controller';
@@ -69,9 +70,11 @@ import { UploadController } from './upload/upload.controller';
     UserModule,
     DepartmentModule,
     PositionModule,
-    JwtModule.register({
-      secret: 'yourSecretKey',
-      signOptions: { expiresIn: '1h' },
+    JwtModule.registerAsync({
+      useFactory: () => ({
+        secret: getJwtSecret(),
+        signOptions: { expiresIn: '1h', algorithm: 'HS256' },
+      }),
     }),
   ],
   controllers: [

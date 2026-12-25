@@ -96,3 +96,9 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+## Секрет подписи сессий
+
+Задайте `JWT_SECRET` в окружении процесса или в настройках деплоя.
+Используйте уникальный случайный секрет длиной не менее 32 байт для каждого окружения.
+После замены секрета пользователи должны войти повторно.

@@ -3,6 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { Injectable } from '@nestjs/common';
 import { JwtPayload } from './jwt-payload.interface';
 import { ExtractJwt } from 'passport-jwt';
+import { getJwtSecret } from './jwt-config';
 import { Role } from '../user/role.enum';
 
 @Injectable()
@@ -10,7 +11,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor() {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      secretOrKey: 'yourSecretKey', // Тот же секрет, что мы использовали при создании JWT
+      secretOrKey: getJwtSecret(),
+      algorithms: ['HS256'],
     });
   }
 

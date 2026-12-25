@@ -36,6 +36,7 @@ export class UserService {
     // Проверяем существование пользователя с таким email
     const existingUser = await this.userRepository.findOne({
       where: { email },
+      withDeleted: true,
     });
     if (existingUser) {
       throw new ConflictException('Пользователь с таким email уже существует');
@@ -136,6 +137,7 @@ export class UserService {
     if (updateData.email && updateData.email !== user.email) {
       const existingUser = await this.userRepository.findOne({
         where: { email: updateData.email },
+        withDeleted: true,
       });
       if (existingUser) {
         throw new ConflictException(
@@ -232,7 +234,7 @@ export class UserService {
 
   async deleteUser(id: number): Promise<void> {
     const user = await this.getUserById(id);
-    await this.userRepository.remove(user);
+    await this.userRepository.softRemove(user);
   }
 
   async findOneByEmail(email: string): Promise<User | null> {

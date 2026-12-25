@@ -2,6 +2,7 @@ import {
   Column,
   PrimaryGeneratedColumn,
   Entity,
+  DeleteDateColumn,
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
@@ -13,6 +14,9 @@ import { Role } from './role.enum';
 export class User {
   @PrimaryGeneratedColumn()
   id: number;
+
+  @DeleteDateColumn()
+  archivedAt: Date | null;
 
   @Column()
   name: string;

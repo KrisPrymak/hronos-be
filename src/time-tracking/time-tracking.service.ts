@@ -37,11 +37,13 @@ export class TimeTrackingService {
   async getAllTimeEntries(): Promise<TimeTracking[]> {
     return this.timeTrackingRepository.find({
       relations: ['user', 'project'],
+      withDeleted: true,
     });
   }
 
   async getTimeReport(from: string, to: string) {
     const rows = await this.timeTrackingRepository.createQueryBuilder('entry')
+      .withDeleted()
       .innerJoin('entry.user', 'employee')
       .innerJoin('entry.project', 'project')
       .select('employee.id', 'userId')
@@ -82,6 +84,7 @@ export class TimeTrackingService {
     return this.timeTrackingRepository.find({
       where,
       relations: ['project'],
+      withDeleted: true,
       order: { date: 'DESC' },
     });
   }

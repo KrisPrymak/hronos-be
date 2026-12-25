@@ -74,7 +74,8 @@ export class AuthService {
     const token = crypto.randomBytes(32).toString('hex');
     const digest = crypto.createHash('sha256').update(token).digest('hex');
     const expires = new Date(Date.now() + 60 * 60 * 1000);
-    if (!(await this.userService.setResetToken(user.id, digest, expires))) {
+    const cooldownThreshold = new Date(expires.getTime() - 60 * 1000);
+    if (!(await this.userService.setResetToken(user.id, digest, expires, cooldownThreshold))) {
       return response;
     }
 

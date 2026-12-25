@@ -198,12 +198,16 @@ export class UserService {
     return this.userRepository.save(user);
   }
 
-  async setResetToken(id: number, digest: string, expires: Date): Promise<boolean> {
-    const nextAllowed = new Date(expires.getTime() - 59 * 60 * 1000);
+  async setResetToken(
+    id: number,
+    digest: string,
+    expires: Date,
+    cooldownThreshold: Date,
+  ): Promise<boolean> {
     const result = await this.userRepository.update(
       [
         { id, resetPasswordExpires: IsNull() },
-        { id, resetPasswordExpires: LessThanOrEqual(nextAllowed) },
+        { id, resetPasswordExpires: LessThanOrEqual(cooldownThreshold) },
       ],
       { resetPasswordToken: digest, resetPasswordExpires: expires },
     );

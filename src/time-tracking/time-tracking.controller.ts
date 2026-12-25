@@ -28,6 +28,8 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from '../user/role.enum';
 
+import { CreateTimeEntryDto, TimeEntryPeriodDto, UpdateTimeEntryDto } from './time-tracking.dto';
+
 interface RequestWithUser extends Request {
   user: {
     userId: number;
@@ -64,19 +66,12 @@ export class TimeTrackingController {
   })
   async addTimeEntry(
     @Request() req: RequestWithUser,
-    @Body()
-    body: {
-      projectId: number;
-      date: string;
-      hours: number;
-    },
+    @Body() body: CreateTimeEntryDto,
   ): Promise<TimeTracking> {
-    const userId = req.user.userId;
-    const date = new Date(body.date);
     return this.timeTrackingService.addTimeEntry(
-      userId,
+      req.user.userId,
       body.projectId,
-      date,
+      body.date,
       body.hours,
     );
   }
@@ -100,8 +95,7 @@ export class TimeTrackingController {
   @ApiQuery({ name: 'to', required: false, type: String, description: 'Дата окончания (YYYY-MM-DD)' })
   async getMyTimeEntries(
     @Request() req: RequestWithUser,
-    @Query('from') from?: string,
-    @Query('to') to?: string,
+    @Query() { from, to }: TimeEntryPeriodDto,
   ): Promise<TimeTracking[]> {
     return this.timeTrackingService.getTimeEntriesByUser(req.user.userId, from, to);
   }
@@ -118,8 +112,7 @@ export class TimeTrackingController {
   async getTimeEntriesByUser(
     @Request() req: RequestWithUser,
     @Param('userId', ParseIntPipe) userId: number,
-    @Query('from') from?: string,
-    @Query('to') to?: string,
+    @Query() { from, to }: TimeEntryPeriodDto,
   ): Promise<TimeTracking[]> {
     if (req.user.role === Role.USER && req.user.userId !== userId) {
       throw new ForbiddenException('Недостаточно прав для просмотра записей');
@@ -162,10 +155,9 @@ export class TimeTrackingController {
   async updateTimeEntry(
     @Request() req: RequestWithUser,
     @Param('id', ParseIntPipe) id: number,
-    @Body() body: { hours: number; date?: string },
+    @Body() body: UpdateTimeEntryDto,
   ): Promise<TimeTracking> {
-    const date = body.date ? new Date(body.date) : undefined;
-    return this.timeTrackingService.updateTimeEntry(id, req.user.userId, body.hours, date);
+    return this.timeTrackingService.updateTimeEntry(id, req.user.userId, body.hours, body.date);
   }
 
   @Delete(':id')

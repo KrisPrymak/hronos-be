@@ -1,7 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { TimeTracking } from './time-tracking.entity';
-import { Repository, Between, MoreThanOrEqual, LessThanOrEqual } from 'typeorm';
+import { FindOptionsWhere, Repository, Between, MoreThanOrEqual, LessThanOrEqual } from 'typeorm';
 import { UserService } from '../user/user.service';
 import { ProjectService } from '../project/project.service';
 
@@ -17,7 +17,7 @@ export class TimeTrackingService {
   async addTimeEntry(
     userId: number,
     projectId: number,
-    date: Date,
+    date: string,
     hours: number,
   ): Promise<TimeTracking> {
     // Проверяем существование пользователя и проекта
@@ -47,7 +47,11 @@ export class TimeTrackingService {
   ): Promise<TimeTracking[]> {
     await this.userService.getUserById(userId);
 
-    const where: any = { userId };
+    if (from && to && from > to) {
+      throw new BadRequestException('Начало периода должно быть раньше окончания');
+    }
+
+    const where: FindOptionsWhere<TimeTracking> = { userId };
     if (from && to) {
       where.date = Between(from, to);
     } else if (from) {
@@ -75,7 +79,7 @@ export class TimeTrackingService {
     id: number,
     userId: number,
     hours: number,
-    date?: Date,
+    date?: string,
   ): Promise<TimeTracking> {
     const timeEntry = await this.findOwnedEntry(id, userId);
     timeEntry.hours = hours;

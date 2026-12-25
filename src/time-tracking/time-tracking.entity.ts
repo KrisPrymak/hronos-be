@@ -14,7 +14,7 @@ export class TimeTracking {
   id: number;
 
   @Column({ type: 'date' })
-  date: Date;
+  date: string;
 
   @Column({ type: 'decimal', precision: 5, scale: 2 })
   hours: number;

@@ -22,10 +22,8 @@ export class AuthService {
       userData.name,
       userData.email,
       userData.departmentId,
-      userData.positionId,
+      Number(userData.positionId),
       userData.password,
-      undefined, // photo
-      userData.role, // role
     );
     return this.generateJwt(user);
   }

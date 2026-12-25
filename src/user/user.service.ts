@@ -12,6 +12,8 @@ import { DepartmentService } from '../department/department.service';
 import { PositionService } from '../position/position.service';
 import { Role } from './role.enum';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
+import type { AvatarFile } from '../upload/avatar-file';
 
 @Injectable() // Декоратор, который говорит NestJS, что этот класс является сервисом.
 export class UserService {
@@ -28,7 +30,7 @@ export class UserService {
     departmentId: number,
     positionId: number,
     password: string,
-    photo?: string,
+    avatar?: AvatarFile,
     role?: Role,
   ): Promise<User> {
     // Проверяем существование пользователя с таким email
@@ -54,11 +56,13 @@ export class UserService {
       departmentId,
       positionId,
       password: hashedPassword,
-      photo,
+      ...this.avatarFields(avatar),
       role: role || Role.USER, // По умолчанию роль USER
     });
     const saved = await this.userRepository.save(user);
     delete saved.password;
+    delete saved.avatarBytes;
+    delete saved.avatarMime;
     return saved;
   }
 
@@ -123,6 +127,7 @@ export class UserService {
       departmentId?: number;
       positionId?: number;
       role?: Role;
+      avatar?: AvatarFile;
     },
   ): Promise<User> {
     const user = await this.getUserById(id);
@@ -156,49 +161,33 @@ export class UserService {
     if (updateData.positionId) user.positionId = updateData.positionId;
     if (updateData.role) user.role = updateData.role;
 
-    return this.userRepository.save(user);
+    Object.assign(user, this.avatarFields(updateData.avatar));
+    const saved = await this.userRepository.save(user);
+    delete saved.avatarBytes;
+    delete saved.avatarMime;
+    return saved;
   }
 
-  async updateProfile(
-    id: number,
-    updateData: {
-      name?: string;
-      email?: string;
-      departmentId?: number;
-      positionId?: number;
-    },
-  ): Promise<User> {
-    const user = await this.getUserById(id);
-
-    // Проверяем уникальность email если он обновляется
-    if (updateData.email && updateData.email !== user.email) {
-      const existingUser = await this.userRepository.findOne({
-        where: { email: updateData.email },
-      });
-      if (existingUser) {
-        throw new ConflictException(
-          'Пользователь с таким email уже существует',
-        );
-      }
+  async getAvatar(key: string): Promise<AvatarFile> {
+    const user = await this.userRepository.findOne({
+      where: { photo: `/users/avatars/${key}` },
+      select: ['id', 'avatarBytes', 'avatarMime'],
+    });
+    if (!user?.avatarBytes || !user.avatarMime) {
+      throw new NotFoundException('Аватар не найден');
     }
+    return { bytes: user.avatarBytes, mime: user.avatarMime };
+  }
 
-    // Проверяем существование департамента если он обновляется
-    if (updateData.departmentId) {
-      await this.departmentService.getDepartmentById(updateData.departmentId);
+  private avatarFields(avatar?: AvatarFile): Partial<User> {
+    if (!avatar) {
+      return {};
     }
-
-    // Проверяем существование должности если она обновляется
-    if (updateData.positionId) {
-      await this.positionService.getPositionById(updateData.positionId);
-    }
-
-    // Обновляем поля
-    if (updateData.name) user.name = updateData.name;
-    if (updateData.email) user.email = updateData.email;
-    if (updateData.departmentId) user.departmentId = updateData.departmentId;
-    if (updateData.positionId) user.positionId = updateData.positionId;
-
-    return this.userRepository.save(user);
+    return {
+      photo: `/users/avatars/${randomUUID()}`,
+      avatarBytes: avatar.bytes,
+      avatarMime: avatar.mime,
+    };
   }
 
   async updateRole(id: number, role: Role): Promise<User> {

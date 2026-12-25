@@ -41,6 +41,12 @@ export class User {
   @Column({ nullable: true })
   photo: string;
 
+  @Column({ type: 'bytea', nullable: true, select: false })
+  avatarBytes?: Buffer;
+
+  @Column({ type: 'varchar', nullable: true, select: false })
+  avatarMime?: string;
+
   @ManyToOne(() => Department, (department) => department.users, {
     nullable: false,
   })

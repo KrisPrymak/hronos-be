@@ -14,6 +14,8 @@ import {
   Req,
   ForbiddenException,
   ParseIntPipe,
+  ParseUUIDPipe,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -26,8 +28,6 @@ import {
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
 import { UserService } from './user.service';
 import { User } from './user.entity';
 import type { Express } from 'express';
@@ -36,6 +36,8 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role } from './role.enum';
 
+import { readAvatar, avatarUploadOptions } from '../upload/avatar-file';
+import { UpdateUserDto } from './update-user.dto';
 import { CreateEmployeeDto } from './create-employee.dto';
 import { UpdateUserRoleDto } from './update-user-role.dto';
 
@@ -101,39 +103,18 @@ export class UserController {
     status: 409,
     description: 'Пользователь с таким email уже существует',
   })
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: './uploads/avatars',
-        filename: (req, file, callback) => {
-          const uniqueSuffix =
-            Date.now() + '-' + Math.round(Math.random() * 1e9);
-          callback(null, `avatar-${uniqueSuffix}${extname(file.originalname)}`);
-        },
-      }),
-      fileFilter: (req, file, cb) => {
-        if (!file.originalname.match(/\.(jpg|jpeg|png|gif)$/)) {
-          return cb(null, false);
-        }
-        cb(null, true);
-      },
-      limits: {
-        fileSize: 5 * 1024 * 1024, // 5MB
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', avatarUploadOptions))
   async createUser(
     @Body() body: CreateEmployeeDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    const photoUrl = file ? `/uploads/avatars/${file.filename}` : undefined;
     return this.userService.createUser(
       body.name,
       body.email,
       Number(body.departmentId),
       Number(body.positionId),
       body.password,
-      photoUrl,
+      readAvatar(file),
       body.role,
     );
   }
@@ -182,6 +163,12 @@ export class UserController {
     return this.userService.getUsersPaginated(pageNum, limitNum);
   }
 
+  @Get('avatars/:key')
+  async getAvatar(@Param('key', ParseUUIDPipe) key: string): Promise<StreamableFile> {
+    const avatar = await this.userService.getAvatar(key);
+    return new StreamableFile(avatar.bytes, { type: avatar.mime });
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -203,6 +190,8 @@ export class UserController {
   @Put(':id')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
+  @ApiConsumes('application/json', 'multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', avatarUploadOptions))
   @ApiOperation({ summary: 'Обновить данные пользователя' })
   @ApiParam({ name: 'id', type: 'number', description: 'ID пользователя' })
   @ApiBody({
@@ -227,14 +216,8 @@ export class UserController {
   async updateUser(
     @Param('id', ParseIntPipe) userId: number,
     @Req() { user }: UserRequest,
-    @Body()
-    data: {
-      name?: string;
-      email?: string;
-      departmentId?: number;
-      positionId?: number;
-      role?: Role;
-    },
+    @Body() data: UpdateUserDto,
+    @UploadedFile() file?: Express.Multer.File,
   ): Promise<User> {
     if (user.role !== Role.SUPER_ADMIN) {
       if (user.userId !== userId || data.role !== undefined) {
@@ -243,12 +226,10 @@ export class UserController {
       return this.userService.updateUser(userId, {
         name: data.name,
         email: data.email,
+        avatar: readAvatar(file),
       });
     }
 
-    if (data.role !== undefined && !Object.values(Role).includes(data.role)) {
-      throw new BadRequestException('Недопустимая роль');
-    }
     if (data.role !== undefined && user.userId === userId && data.role !== user.role) {
       throw new ForbiddenException('Нельзя изменить собственную роль');
     }
@@ -256,9 +237,10 @@ export class UserController {
     return this.userService.updateUser(userId, {
       name: data.name,
       email: data.email,
-      departmentId: data.departmentId,
-      positionId: data.positionId,
+      departmentId: data.departmentId ? Number(data.departmentId) : undefined,
+      positionId: data.positionId ? Number(data.positionId) : undefined,
       role: data.role,
+      avatar: readAvatar(file),
     });
   }
 
